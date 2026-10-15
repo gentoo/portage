@@ -17,7 +17,11 @@ from portage.dep import (
     use_reduce,
 )
 from portage.dep.soname.parse import parse_soname_deps
-from portage.eapi import _get_eapi_attrs, eapi_masked_use_enabled
+from portage.eapi import (
+    _get_eapi_attrs,
+    eapi_iuse_runtime_enabled,
+    eapi_masked_use_enabled,
+)
 from portage.exception import InvalidData, InvalidDependString
 from portage.util import split_interned
 from portage.versions import _pkg_str, _unknown_repo
@@ -60,6 +64,7 @@ class Package(Task):
         "cpv_split",
         "inherited",
         "iuse",
+        "iuse_runtime",
         "mtime",
         "pf",
         "remote",
@@ -94,6 +99,7 @@ class Package(Task):
         "IDEPEND",
         "INHERITED",
         "IUSE",
+        "IUSE_RUNTIME",
         "KEYWORDS",
         "LICENSE",
         "MASKED_USE",
@@ -117,6 +123,15 @@ class Package(Task):
     _buildtime_keys = ("BDEPEND", "DEPEND")
     _runtime_keys = ("IDEPEND", "PDEPEND", "RDEPEND")
     _use_conditional_misc_keys = ("LICENSE", "PROPERTIES", "RESTRICT")
+    # Keys whose USE conditionals are evaluated when the package is built,
+    # so they must not refer to IUSE_RUNTIME flags.
+    _iuse_runtime_forbidden_keys = (
+        "BDEPEND",
+        "DEPEND",
+        "IDEPEND",
+        "LICENSE",
+        "SRC_URI",
+    )
     UNKNOWN_REPO = _unknown_repo
 
     def __init__(self, **kwargs):
@@ -167,6 +182,17 @@ class Package(Task):
         self.iuse = self._iuse(
             self, split_interned(self._metadata["IUSE"]), implicit_match, self.eapi
         )
+
+        # Runtime-switchable USE flags (GLEP 62). Flags missing from IUSE are
+        # ignored, as is the whole list where IUSE_RUNTIME is not enabled.
+        if eapi_iuse_runtime_enabled(self.eapi, self.root_config.settings.features):
+            self.iuse_runtime = _intern_frozenset(
+                x
+                for x in split_interned(self._metadata.get("IUSE_RUNTIME") or "")
+                if x in self.iuse.all
+            )
+        else:
+            self.iuse_runtime = frozenset()
 
         if (self.iuse.enabled or self.iuse.disabled) and not eapi_attrs.iuse_defaults:
             if not self.installed:
@@ -333,6 +359,30 @@ class Package(Task):
 
         return tuple(elements)
 
+    def _conditional_flags(self, k):
+        """
+        Return the flags that the USE conditionals of metadata key k refer
+        to, including conditional USE dependencies of atoms.
+        """
+        flags = set()
+
+        def is_valid_flag(flag):
+            flags.add(flag)
+            return True
+
+        try:
+            use_reduce(
+                self._metadata.get(k) or "",
+                eapi=self.eapi,
+                matchall=True,
+                is_valid_flag=is_valid_flag,
+                token_class=Atom if k in self._dep_keys else None,
+            )
+        except InvalidDependString:
+            # Reported by the syntax checks.
+            pass
+        return flags
+
     def _validate_deps(self):
         """
         Validate deps. This does not trigger USE calculation since that
@@ -393,6 +443,28 @@ class Package(Task):
                 )
             except InvalidDependString as e:
                 self._metadata_exception(k, e)
+
+        k = "IUSE_RUNTIME"
+        v = self._metadata.get(k)
+        if (
+            v
+            and not self.built
+            and eapi_iuse_runtime_enabled(eapi, self.root_config.settings.features)
+        ):
+            iuse_runtime = v.split()
+            missing_iuse = sorted(x for x in iuse_runtime if x not in self.iuse.all)
+            if missing_iuse:
+                self._invalid_metadata(
+                    k + ".invalid",
+                    f"{k}: flags missing from IUSE: {' '.join(missing_iuse)}",
+                )
+            for dep_key in self._iuse_runtime_forbidden_keys:
+                flags = self._conditional_flags(dep_key).intersection(iuse_runtime)
+                if flags:
+                    self._invalid_metadata(
+                        k + ".invalid",
+                        f"{k}: flags used in {dep_key}: {' '.join(sorted(flags))}",
+                    )
 
         k = "REQUIRED_USE"
         v = self._metadata.get(k)
