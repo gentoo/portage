@@ -197,6 +197,7 @@ SUPPORTED_FEATURES = frozenset(
         "icecream",
         "installsources",
         "ipc-sandbox",
+        "iuse-runtime",
         "jobserver-token",
         "keeptemp",
         "keepwork",

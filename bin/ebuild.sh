@@ -255,6 +255,7 @@ inherit() {
 	local potential_location
 	local x
 	local B_IUSE
+	local B_IUSE_RUNTIME
 	local B_REQUIRED_USE
 	local B_DEPEND
 	local B_RDEPEND
@@ -302,9 +303,11 @@ inherit() {
 			# (if set).. and then restore them after the inherit call.
 
 			# Retain the old data and restore it later.
-			unset -v B_IUSE B_REQUIRED_USE B_DEPEND B_RDEPEND B_PDEPEND
-			unset -v B_BDEPEND B_IDEPEND B_PROPERTIES B_RESTRICT B_MASKED_USE
+			unset -v B_IUSE B_IUSE_RUNTIME B_REQUIRED_USE B_DEPEND B_RDEPEND
+			unset -v B_PDEPEND B_BDEPEND B_IDEPEND B_PROPERTIES B_RESTRICT
+			unset -v B_MASKED_USE
 			[[ -v IUSE         ]] && B_IUSE="${IUSE}"
+			[[ -v IUSE_RUNTIME ]] && B_IUSE_RUNTIME="${IUSE_RUNTIME}"
 			[[ -v REQUIRED_USE ]] && B_REQUIRED_USE="${REQUIRED_USE}"
 			[[ -v DEPEND       ]] && B_DEPEND="${DEPEND}"
 			[[ -v RDEPEND      ]] && B_RDEPEND="${RDEPEND}"
@@ -312,8 +315,8 @@ inherit() {
 			[[ -v BDEPEND      ]] && B_BDEPEND="${BDEPEND}"
 			[[ -v IDEPEND      ]] && B_IDEPEND="${IDEPEND}"
 			[[ -v MASKED_USE   ]] && B_MASKED_USE="${MASKED_USE}"
-			unset -v IUSE REQUIRED_USE DEPEND RDEPEND PDEPEND BDEPEND IDEPEND
-			unset -v MASKED_USE
+			unset -v IUSE IUSE_RUNTIME REQUIRED_USE DEPEND RDEPEND PDEPEND
+			unset -v BDEPEND IDEPEND MASKED_USE
 
 			if ___eapi_accumulates_PROPERTIES; then
 				[[ -v PROPERTIES ]] && B_PROPERTIES=${PROPERTIES}
@@ -331,6 +334,7 @@ inherit() {
 			# If each var has a value, append it to the global variable E_* to
 			# be applied after everything is finished. New incremental behavior.
 			[[ -v IUSE         ]] && E_IUSE+="${E_IUSE:+ }${IUSE}"
+			[[ -v IUSE_RUNTIME ]] && E_IUSE_RUNTIME+="${E_IUSE_RUNTIME:+ }${IUSE_RUNTIME}"
 			[[ -v REQUIRED_USE ]] && E_REQUIRED_USE+="${E_REQUIRED_USE:+ }${REQUIRED_USE}"
 			[[ -v DEPEND       ]] && E_DEPEND+="${E_DEPEND:+ }${DEPEND}"
 			[[ -v RDEPEND      ]] && E_RDEPEND+="${E_RDEPEND:+ }${RDEPEND}"
@@ -341,6 +345,9 @@ inherit() {
 
 			[[ -v B_IUSE ]] && IUSE="${B_IUSE}"
 			[[ -v B_IUSE ]] || unset -v IUSE
+
+			[[ -v B_IUSE_RUNTIME ]] && IUSE_RUNTIME="${B_IUSE_RUNTIME}"
+			[[ -v B_IUSE_RUNTIME ]] || unset -v IUSE_RUNTIME
 
 			[[ -v B_REQUIRED_USE ]] && REQUIRED_USE="${B_REQUIRED_USE}"
 			[[ -v B_REQUIRED_USE ]] || unset -v REQUIRED_USE
@@ -659,7 +666,7 @@ if [[ ${EBUILD_PHASE} != clean?(rm) ]]; then
 		unset -v INHERITED IUSE REQUIRED_USE ECLASS E_IUSE E_REQUIRED_USE
 		unset -v E_DEPEND E_RDEPEND E_PDEPEND E_BDEPEND E_IDEPEND E_PROPERTIES
 		unset -v E_RESTRICT PROVIDES_EXCLUDE REQUIRES_EXCLUDE
-		unset -v MASKED_USE E_MASKED_USE
+		unset -v MASKED_USE E_MASKED_USE IUSE_RUNTIME E_IUSE_RUNTIME
 		unset -v PORTAGE_EXPLICIT_INHERIT
 
 		# We can't unset these post-sourcing because of `readonly`
@@ -697,6 +704,7 @@ if [[ ${EBUILD_PHASE} != clean?(rm) ]]; then
 
 		# Add in dependency info from eclasses
 		IUSE+="${IUSE:+ }${E_IUSE}"
+		IUSE_RUNTIME+="${IUSE_RUNTIME:+ }${E_IUSE_RUNTIME}"
 		DEPEND+="${DEPEND:+ }${E_DEPEND}"
 		RDEPEND+="${RDEPEND:+ }${E_RDEPEND}"
 		PDEPEND+="${PDEPEND:+ }${E_PDEPEND}"
@@ -714,7 +722,7 @@ if [[ ${EBUILD_PHASE} != clean?(rm) ]]; then
 
 		unset -v ECLASS E_IUSE E_REQUIRED_USE E_DEPEND E_RDEPEND E_PDEPEND
 		unset -v E_BDEPEND E_PROPERTIES E_RESTRICT '___state[cached-inherited]'
-		unset -v E_MASKED_USE
+		unset -v E_MASKED_USE E_IUSE_RUNTIME
 
 		if [[ "${EBUILD_PHASE}" != "depend" ]] ; then
 			PROPERTIES=${PORTAGE_PROPERTIES}
@@ -790,6 +798,7 @@ if [[ ${EBUILD_PHASE} = depend ]] ; then
 		DEPEND RDEPEND SLOT SRC_URI RESTRICT HOMEPAGE LICENSE
 		DESCRIPTION KEYWORDS INHERITED IUSE REQUIRED_USE PDEPEND BDEPEND
 		EAPI PROPERTIES DEFINED_PHASES IDEPEND INHERIT MASKED_USE
+		IUSE_RUNTIME
 	)
 
 	if ! ___eapi_has_BDEPEND; then
@@ -800,6 +809,9 @@ if [[ ${EBUILD_PHASE} = depend ]] ; then
 	fi
 	if ! ___eapi_has_MASKED_USE; then
 		unset -v MASKED_USE
+	fi
+	if ! ___eapi_has_IUSE_RUNTIME; then
+		unset -v IUSE_RUNTIME
 	fi
 
 	INHERIT=${PORTAGE_EXPLICIT_INHERIT}
