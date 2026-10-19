@@ -523,13 +523,13 @@ class Package(Task):
             except InvalidData as e:
                 self._invalid_metadata(k + ".syntax", f"{k}: {e}")
 
-    def copy(self, operation=None):
+    def copy(self, operation=None, metadata=None):
         return Package(
             built=self.built,
             cpv=self.cpv,
             depth=self.depth,
             installed=self.installed,
-            metadata=self._raw_metadata,
+            metadata=self._raw_metadata if metadata is None else metadata,
             onlydeps=self.onlydeps,
             operation=operation or self.operation,
             root_config=self.root_config,
@@ -1013,6 +1013,39 @@ class Package(Task):
         else:
             pkg = self
         return pkg
+
+    def with_runtime_use(self):
+        """
+        Return a Package instance whose IUSE_RUNTIME flags take their
+        values from the current configuration, instead of the values that
+        the package was built with. The current instance is returned if it
+        is not built or if those flags are unchanged. The depgraph checks
+        the result against REQUIRED_USE.
+        @rtype: Package
+        """
+        if not (self.built and self.iuse_runtime):
+            return self
+        config_use = frozenset(self._get_pkgsettings()["PORTAGE_USE"].split())
+        use = self.use.enabled.difference(self.iuse_runtime).union(
+            config_use.intersection(self.iuse_runtime)
+        )
+        if use == self.use.enabled:
+            return self
+        # Unlike with_use(), store the flags in the raw metadata, which is
+        # what copies of the instance and _depgraph_fork carry over.
+        return self.copy(
+            metadata=dict(self._raw_metadata.items(), USE=" ".join(sorted(use)))
+        )
+
+    def apply_runtime_use(self, use):
+        """
+        Return the flags in use as a USE string, with the values of the
+        IUSE_RUNTIME flags taken from this instance.
+        @rtype: str
+        """
+        use = {x for x in use if x not in self.iuse_runtime}
+        use.update(self.use.enabled.intersection(self.iuse_runtime))
+        return " ".join(sorted(use))
 
 
 _all_metadata_keys = frozenset(set(portage.auxdbkeys).union(Package.metadata_keys))

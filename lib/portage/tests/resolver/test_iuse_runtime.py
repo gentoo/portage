@@ -21,12 +21,126 @@ class IuseRuntimeTestCase(TestCase):
         "RDEPEND": "bar? ( dev-libs/bar ) baz? ( dev-libs/baz )",
     }
 
+    def testBinpkg(self):
+        """
+        Binary packages are used regardless of the values that their
+        runtime-switchable flags were built with, and their dependencies
+        follow the current configuration.
+        """
+        ebuilds = {
+            "app-misc/foo-1": self.foo,
+            "dev-libs/bar-1": {"EAPI": "8"},
+            "dev-libs/baz-1": {"EAPI": "8"},
+        }
+        binpkgs = {
+            "app-misc/foo-1": dict(self.foo, USE="baz"),
+            "dev-libs/bar-1": {"EAPI": "8"},
+            "dev-libs/baz-1": {"EAPI": "8"},
+        }
+
+        test_cases = (
+            ResolverPlaygroundTestCase(
+                ["app-misc/foo"],
+                options={"--usepkg": True},
+                success=True,
+                mergelist=["[binary]dev-libs/bar-1", "[binary]app-misc/foo-1"],
+            ),
+        )
+
+        playground = ResolverPlayground(
+            ebuilds=ebuilds,
+            binpkgs=binpkgs,
+            user_config={"package.use": ("app-misc/foo bar",)},
+        )
+        try:
+            for test_case in test_cases:
+                playground.run_TestCase(test_case)
+                self.assertEqual(test_case.test_success, True, test_case.fail_msg)
+        finally:
+            playground.cleanup()
+
+        # A difference in a regular flag still rejects the binary package.
+        test_cases = (
+            ResolverPlaygroundTestCase(
+                ["app-misc/foo"],
+                options={"--usepkg": True},
+                success=True,
+                mergelist=["[binary]dev-libs/bar-1", "app-misc/foo-1"],
+            ),
+        )
+
+        playground = ResolverPlayground(
+            ebuilds=ebuilds,
+            binpkgs=binpkgs,
+            user_config={"package.use": ("app-misc/foo bar regular",)},
+        )
+        try:
+            for test_case in test_cases:
+                playground.run_TestCase(test_case)
+                self.assertEqual(test_case.test_success, True, test_case.fail_msg)
+        finally:
+            playground.cleanup()
+
     def testUnsupportedEapi(self):
         """
         IUSE_RUNTIME is ignored in EAPIs that do not support it, so its
-        flags behave like regular flags.
+        flags behave like regular flags. EAPIs 8 and 9 only support it
+        with FEATURES=iuse-runtime.
         """
-        foo = dict(self.foo, EAPI="8")
+        rebuild = ["[binary]dev-libs/bar-1", "app-misc/foo-1"]
+        binary = ["[binary]dev-libs/bar-1", "[binary]app-misc/foo-1"]
+        for eapi, features, mergelist in (
+            ("7", "", rebuild),
+            ("7", "iuse-runtime", rebuild),
+            ("8", "", rebuild),
+            ("8", "iuse-runtime", binary),
+            ("9", "", rebuild),
+            ("9", "iuse-runtime", binary),
+            ("10-pre", "", binary),
+        ):
+            with self.subTest(eapi=eapi, features=features):
+                self._testUnsupportedEapi(eapi, features, mergelist)
+
+    def _testUnsupportedEapi(self, eapi, features, mergelist):
+        foo = dict(self.foo, EAPI=eapi)
+        ebuilds = {
+            "app-misc/foo-1": foo,
+            "dev-libs/bar-1": {"EAPI": "8"},
+            "dev-libs/baz-1": {"EAPI": "8"},
+        }
+        binpkgs = {
+            "app-misc/foo-1": dict(foo, USE="baz"),
+            "dev-libs/bar-1": {"EAPI": "8"},
+            "dev-libs/baz-1": {"EAPI": "8"},
+        }
+
+        test_case = ResolverPlaygroundTestCase(
+            ["app-misc/foo"],
+            options={"--usepkg": True},
+            success=True,
+            mergelist=mergelist,
+        )
+
+        playground = ResolverPlayground(
+            ebuilds=ebuilds,
+            binpkgs=binpkgs,
+            user_config={
+                "make.conf": (f'FEATURES="{features}"',),
+                "package.use": ("app-misc/foo bar",),
+            },
+        )
+        try:
+            playground.run_TestCase(test_case)
+            self.assertEqual(test_case.test_success, True, test_case.fail_msg)
+        finally:
+            playground.cleanup()
+
+    def testRequiredUse(self):
+        """
+        Configured values of runtime-switchable flags that violate
+        REQUIRED_USE are reported like those of an ebuild.
+        """
+        foo = dict(self.foo, REQUIRED_USE="?? ( bar baz )")
         ebuilds = {
             "app-misc/foo-1": foo,
             "dev-libs/bar-1": {"EAPI": "8"},
@@ -41,16 +155,16 @@ class IuseRuntimeTestCase(TestCase):
         test_cases = (
             ResolverPlaygroundTestCase(
                 ["app-misc/foo"],
-                options={"--usepkg": True},
-                success=True,
-                mergelist=["[binary]dev-libs/bar-1", "app-misc/foo-1"],
+                options={"--usepkgonly": True},
+                success=False,
+                required_use_unsatisfied=["app-misc/foo"],
             ),
         )
 
         playground = ResolverPlayground(
             ebuilds=ebuilds,
             binpkgs=binpkgs,
-            user_config={"package.use": ("app-misc/foo bar",)},
+            user_config={"package.use": ("app-misc/foo bar baz",)},
         )
         try:
             for test_case in test_cases:
