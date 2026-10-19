@@ -11,6 +11,7 @@ py.install_sources(
         'test_emerge_slot_abi.py',
         'test_global_updates.py',
         'test_is_valid_package_atom.py',
+        'test_iuse_runtime.py',
         'test_merge_use_vdb.py',
         'test_merge_wait_ready.py',
         'test_baseline.py',
