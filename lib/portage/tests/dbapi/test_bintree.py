@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, call, patch
 from portage.const import BINREPOS_CONF_FILE
 from portage.dbapi.bintree import binarytree
 from portage.tests import TestCase
+from portage.tests.resolver.ResolverPlayground import ResolverPlayground
 from portage.versions import _pkg_str
 
 from _emerge.BinpkgFetcher import BinpkgFetcher
@@ -296,3 +297,31 @@ class BinarytreeTestCase(TestCase):
                 )
         finally:
             d.cleanup()
+
+    def test_populate_remote_invalid_cpv(self):
+        """
+        An entry with an invalid CPV in a remote Packages index is skipped
+        with a warning.
+        """
+        playground = ResolverPlayground(
+            binrepos={"test_binrepo": {"dev-libs/A-1": {"EAPI": "7"}}}
+        )
+        try:
+            binrepo_dir = playground._get_binrepo_dir("test_binrepo")
+            # Packages.gz is fetched first; remove it so the edited Packages is used.
+            os.unlink(os.path.join(binrepo_dir, "Packages.gz"))
+            with open(os.path.join(binrepo_dir, "Packages"), "a") as f:
+                f.write("CPV: not-a-valid-cpv\nPATH: x.gpkg.tar\n\n")
+
+            bt = playground.trees[playground.eroot]["bintree"]
+            with patch("portage.util.writemsg") as writemsg:
+                bt.populate(getbinpkgs=True, pretend=True)
+
+            self.assertEqual(
+                [pkg["CPV"] for pkg in bt._remotepkgs.values()], ["dev-libs/A-1"]
+            )
+            messages = "".join(c.args[0] for c in writemsg.call_args_list)
+            self.assertIn("invalid CPV", messages)
+            self.assertIn("'not-a-valid-cpv'", messages)
+        finally:
+            playground.cleanup()

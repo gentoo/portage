@@ -41,6 +41,7 @@ from portage.exception import (
     AlarmSignal,
     CorruptionKeyError,
     InvalidBinaryPackageFormat,
+    InvalidData,
     InvalidPackageName,
     ParseError,
     PortageException,
@@ -1818,13 +1819,23 @@ class binarytree:
             have_getbinpkg_include = not getbinpkg_include.isEmpty()
             remote_base_uri = pkgindex.header.get("URI", base_url)
             for d in pkgindex.packages:
-                cpv = _pkg_str(
-                    d["CPV"],
-                    metadata=d,
-                    settings=self.settings,
-                    db=self.dbapi,
-                    repoconfig=repo,
-                )
+                try:
+                    cpv = _pkg_str(
+                        d["CPV"],
+                        metadata=d,
+                        settings=self.settings,
+                        db=self.dbapi,
+                        repoconfig=repo,
+                    )
+                except InvalidData:
+                    writemsg(
+                        colorize(
+                            "WARN",
+                            f"[{binrepo_name}] Ignoring remote binpkg with invalid CPV in '{remote_base_uri}': {d['CPV']!r}\n",
+                        ),
+                        noiselevel=-1,
+                    )
+                    continue
 
                 # Respect remote binary exclude and include lists if defined
                 in_getbinpkg_exclude = (
