@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-# Copyright 1999-2024 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import locale
@@ -403,7 +403,7 @@ def quickpkg_main(options, args, eout):
     if infos["missing"]:
         print()
         eout.ewarn("The following packages could not be found:")
-        eout.ewarn(" ".join(infos["missing"]))
+        eout.ewarn(" ".join(str(x) for x in infos["missing"]))
         return 2
     return os.EX_OK
 
