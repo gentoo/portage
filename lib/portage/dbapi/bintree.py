@@ -543,6 +543,8 @@ class binarytree:
         self._pkgindex_version = 0
         self._pkgindex_hashes = ["MD5", "SHA1"]
         self._pkgindex_file = os.path.join(self.pkgdir, "Packages")
+        # The index as written by the last commit.
+        self._inject_pkgindex = None
         self._pkgindex_keys = self.dbapi._aux_cache_keys.copy()
         self._pkgindex_keys.update(["CPV", "SIZE"])
         self._pkgindex_aux_keys = [
@@ -2056,9 +2058,7 @@ class binarytree:
                 results.append(req.cpv)
 
         if entries:
-            pkgindex = self._load_pkgindex()
-            if not self._pkgindex_version_supported(pkgindex):
-                pkgindex = self._new_pkgindex()
+            pkgindex = self._inject_load_pkgindex()
 
             # Drop existing entries that share a PATH with a new one. When
             # several new entries share a PATH, the last one wins.
@@ -2066,7 +2066,6 @@ class binarytree:
             pkgindex.packages = [
                 d for d in pkgindex.packages if d.get("PATH") not in new_entries
             ]
-            pkgindex.packages.extend(new_entries.values())
 
             repo_history = {}
             for d in entries:
@@ -2075,9 +2074,58 @@ class binarytree:
                         pkgindex.header, json.loads(d["REPO_REVISIONS"]), repo_history
                     )
             self._update_pkgindex_header(pkgindex.header)
+            pkgindex.packages.extend(
+                self._inject_reread_entries(pkgindex.header, new_entries.values())
+            )
             self._pkgindex_write(pkgindex)
+            self._inject_pkgindex = (self._pkgindex_stat_key(), pkgindex)
 
         return results
+
+    def _pkgindex_stat_key(self):
+        """
+        Identify the current Packages file. An atomic rewrite replaces
+        the inode and updates the ctime, so a rewrite by anyone else
+        changes the key.
+        """
+        try:
+            st = os.stat(self._pkgindex_file)
+        except OSError:
+            return None
+        return (st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+    def _inject_load_pkgindex(self):
+        """
+        Return the Packages index for _inject_commit to modify. If the
+        file is still the one the last commit wrote, reuse the index from
+        that commit instead of parsing the file again. The caller must
+        hold the Packages lock.
+        """
+        cached, self._inject_pkgindex = self._inject_pkgindex, None
+        if cached is not None and cached[0] == self._pkgindex_stat_key():
+            return cached[1]
+        pkgindex = self._load_pkgindex()
+        if not self._pkgindex_version_supported(pkgindex):
+            pkgindex = self._new_pkgindex()
+        return pkgindex
+
+    def _inject_reread_entries(self, header, entries):
+        """
+        Return the given index entries as reading them back from the
+        index would. Reading drops keys that are not allowed and empty
+        values, and fills in defaults and values inherited from the
+        header, so this keeps a reused index the same as a parsed one.
+        """
+        written = self._new_pkgindex()
+        written.header = header
+        written.packages = list(entries)
+        written.modified = False
+        f = io.StringIO()
+        written.write(f)
+        f.seek(0)
+        reread = self._new_pkgindex()
+        reread.read(f)
+        return reread.packages
 
     def _inject_commit_one(self, req):
         """
