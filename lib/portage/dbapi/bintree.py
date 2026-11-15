@@ -550,6 +550,9 @@ class binarytree:
         self._pkgindex_version = 0
         self._pkgindex_hashes = ["MD5", "SHA1", "BLAKE2B", "SHA512"]
         self._pkgindex_file = os.path.join(self.pkgdir, "Packages")
+        # Pending async_inject requests, and the task committing them.
+        self._inject_queue = []
+        self._inject_committer = None
         # The index as written by the last commit.
         self._inject_pkgindex = None
         self._pkgindex_keys = self.dbapi._aux_cache_keys.copy()
@@ -1956,6 +1959,95 @@ class binarytree:
             raise result
         return result
 
+    def async_inject(
+        self, cpv, current_pkg_path=None, allocated_pkg_path=None, read=None, loop=None
+    ):
+        """
+        Asynchronous variant of inject. The package is read and validated
+        before this returns, so messages about an invalid package are
+        written synchronously, as inject would write them. The Packages
+        index is updated later, without blocking on its lock.
+        Requests that arrive while an update is waiting for the lock or
+        in progress are committed together, with one index rewrite.
+
+        @param read: The result of a prior _inject_read call for
+               current_pkg_path, or None to read the package here.
+        @type read: dict
+        @rtype: asyncio.Future
+        @return: A future whose result is a _pkg_str instance on success,
+               or None if the package is missing or invalid.
+        """
+        loop = asyncio._wrap_loop(loop)
+        result = loop.create_future()
+        req = self._inject_request(cpv, current_pkg_path, allocated_pkg_path, read)
+        if req is None:
+            result.set_result(None)
+            return result
+
+        self._inject_queue.append((req, result))
+        if self._inject_committer is None:
+            self._inject_committer = asyncio.ensure_future(
+                self._inject_commit_queue(loop), loop=loop
+            )
+        return result
+
+    async def _inject_commit_queue(self, loop):
+        """
+        Commit queued async_inject requests until the queue is empty.
+
+        The lock is acquired with non-blocking attempts and released
+        before the next await, so it is never held while other tasks
+        run. A synchronous inject call from the same process therefore
+        cannot deadlock against a lock held on our behalf.
+        """
+        from portage.exception import TryAgain
+        from portage.locks import lockfile, unlockfile
+
+        batch = []
+        try:
+            while self._inject_queue:
+                pkgindex_lock = None
+                delay = 0.01
+                try:
+                    os.makedirs(self.pkgdir, exist_ok=True)
+                    while pkgindex_lock is None:
+                        try:
+                            pkgindex_lock = lockfile(
+                                self._pkgindex_file,
+                                wantnewlockfile=1,
+                                flags=os.O_NONBLOCK,
+                            )
+                        except TryAgain:
+                            await asyncio.sleep(delay, loop=loop)
+                            delay = min(delay * 2, 0.5)
+                    batch, self._inject_queue = self._inject_queue, []
+                    results = self._inject_commit([item[0] for item in batch])
+                except Exception as e:
+                    # Pass the error to the callers. If it escaped this task,
+                    # the event loop's exception handler would kill us.
+                    if pkgindex_lock is None:
+                        batch, self._inject_queue = self._inject_queue, []
+                    results = [e] * len(batch)
+                finally:
+                    if pkgindex_lock is not None:
+                        unlockfile(pkgindex_lock)
+
+                for (req, future), result in zip(batch, results):
+                    if future.done():
+                        continue
+                    if isinstance(result, Exception):
+                        future.set_exception(result)
+                    else:
+                        future.set_result(result)
+                batch = []
+        finally:
+            self._inject_committer = None
+            for item in batch + self._inject_queue:
+                future = item[1]
+                if not future.done():
+                    future.cancel()
+            self._inject_queue = []
+
     def _inject_read(self, cpv, full_path):
         """
         Read and validate a binary package that is about to be injected,
@@ -2016,7 +2108,9 @@ class binarytree:
             ),
         }
 
-    def _inject_request(self, cpv, current_pkg_path=None, allocated_pkg_path=None):
+    def _inject_request(
+        self, cpv, current_pkg_path=None, allocated_pkg_path=None, read=None
+    ):
         """
         Do the parts of inject that do not need the Packages lock.
 
@@ -2033,9 +2127,10 @@ class binarytree:
         else:
             full_path = current_pkg_path
 
-        read = self._inject_read(cpv, full_path)
         if read is None:
-            return None
+            read = self._inject_read(cpv, full_path)
+            if read is None:
+                return None
         metadata = self.dbapi._aux_cache_slot_dict()
         metadata.update(read["metadata"])
 
