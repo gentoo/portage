@@ -1,4 +1,4 @@
-# Copyright 1999-2024 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import io
@@ -8,6 +8,7 @@ import sys
 import portage
 from portage.elog import messages as elog_messages
 from portage.util import no_color
+from portage.util._async.AsyncTaskFuture import AsyncTaskFuture
 
 from _emerge.BinpkgFetcher import BinpkgFetcher
 from _emerge.BinpkgVerifier import BinpkgVerifier
@@ -59,7 +60,7 @@ class BinpkgPrefetcher(CompositeTask):
             self.wait()
             return
 
-        injected_pkg = None
+        inject_future = None
         stdout_orig = sys.stdout
         stderr_orig = sys.stderr
         out = io.StringIO()
@@ -67,10 +68,11 @@ class BinpkgPrefetcher(CompositeTask):
             sys.stdout = out
             sys.stderr = out
 
-            injected_pkg = self._bintree.inject(
+            inject_future = self._bintree.async_inject(
                 self.pkg.cpv,
                 current_pkg_path=self.pkg_path,
                 allocated_pkg_path=self.pkg_allocated_path,
+                loop=self.scheduler,
             )
 
         finally:
@@ -79,7 +81,8 @@ class BinpkgPrefetcher(CompositeTask):
 
             output_value = out.getvalue()
             if output_value:
-                if injected_pkg is None:
+                # The future is already done only for an unusable package.
+                if inject_future is None or inject_future.done():
                     msg = ["Binary package is not usable:"]
                     msg.extend("\t" + line for line in output_value.splitlines())
                     self._elog("eerror", msg)
@@ -90,8 +93,23 @@ class BinpkgPrefetcher(CompositeTask):
                         background=self.background,
                     )
 
+        self._start_task(AsyncTaskFuture(future=inject_future), self._inject_exit)
+
+    def _inject_exit(self, inject_task):
+        if self._default_exit(inject_task) != os.EX_OK:
+            if not inject_task.cancelled:
+                self._elog(
+                    "eerror",
+                    [
+                        "Failed to inject binary package:",
+                        f"\t{inject_task.future.exception()}",
+                    ],
+                )
+            self.wait()
+            return
+
         self._current_task = None
-        self.returncode = 1 if injected_pkg is None else os.EX_OK
+        self.returncode = 1 if inject_task.future.result() is None else os.EX_OK
         self.wait()
 
     def _elog(self, elog_funcname, lines, phase="other"):

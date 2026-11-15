@@ -97,6 +97,69 @@ class BinpkgFetchtestCase(TestCase):
 
         self._run_steps(playground, test_commands, tmppkgdir, tmppkgdir_suffix)
 
+    def testParallelFetchInject(self):
+        """
+        With parallel-fetch, every fetched package ends up in the index
+        (bug #685378).
+        """
+        debug = False
+
+        ebuilds = {
+            f"dev-libs/{name}-1::local": {"EAPI": "7", "SLOT": "0"}
+            for name in ("A", "B", "C")
+        }
+
+        playground = ResolverPlayground(ebuilds=ebuilds, debug=debug)
+        settings = playground.settings
+        trees = playground.trees
+        bindb = trees[settings["EROOT"]]["bintree"].dbapi
+
+        emerge_cmd = (
+            portage._python_interpreter,
+            "-b",
+            "-Wd",
+            os.path.join(str(self.bindir), "emerge"),
+        )
+        atoms = ("dev-libs/A", "dev-libs/B", "dev-libs/C")
+
+        tmppkgdir = tempfile.TemporaryDirectory()
+        tmppkgdir_suffix = os.path.join(tmppkgdir.name, "binpkg")
+
+        def check_pkgdir(i):
+            pkgindex = bindb.bintree._load_pkgindex()
+            paths = sorted(d["PATH"] for d in pkgindex.packages)
+            expected = [f"dev-libs/{x}/{x}-1-1.gpkg.tar" for x in ("A", "B", "C")]
+            self.assertEqual(paths, expected, f"step {i}")
+            for path in expected:
+                self.assertTrue(
+                    os.path.exists(os.path.join(bindb.bintree.pkgdir, path)),
+                    f"step {i}",
+                )
+
+        test_commands = (
+            CommandStep(
+                returncode=os.EX_OK,
+                command=emerge_cmd + ("--oneshot", "--buildpkg") + atoms,
+            ),
+            FunctionStep(
+                function=lambda _: shutil.copytree(
+                    bindb.bintree.pkgdir, tmppkgdir_suffix
+                )
+                or True,
+            ),
+            FunctionStep(
+                function=lambda _: shutil.rmtree(bindb.bintree.pkgdir) or True,
+            ),
+            CommandStep(
+                returncode=os.EX_OK,
+                command=emerge_cmd + ("--oneshot", "--getbinpkgonly") + atoms,
+                env={"FEATURES": "parallel-fetch -pkgdir-index-trusted"},
+            ),
+            FunctionStep(function=check_pkgdir),
+        )
+
+        self._run_steps(playground, test_commands, tmppkgdir, tmppkgdir_suffix)
+
     def _run_steps(self, playground, test_commands, tmppkgdir, tmppkgdir_suffix):
         debug = playground.debug
         settings = playground.settings
