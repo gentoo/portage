@@ -1,11 +1,17 @@
 # Copyright 2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import os
 import shutil
+import subprocess
+import sys
 from unittest.mock import patch
 
+import portage
+from portage.checksum import perform_md5
 from portage.tests import TestCase
 from portage.tests.resolver.ResolverPlayground import ResolverPlayground
+from portage.util.futures import asyncio
 
 ATOMS = ("dev-libs/A", "dev-libs/B", "dev-libs/C")
 
@@ -13,7 +19,9 @@ ATOMS = ("dev-libs/A", "dev-libs/B", "dev-libs/C")
 class BinarytreeInjectTestCase(TestCase):
     """
     binarytree.inject() reuses the Packages index it wrote last, unless
-    the file has been rewritten since.
+    the file has been rewritten since. async_inject() commits requests
+    that arrive together with one rewrite of the index, and waits for
+    the index lock without blocking the event loop.
     """
 
     def setUp(self):
@@ -22,8 +30,14 @@ class BinarytreeInjectTestCase(TestCase):
         )
         self.bintree = self.playground.trees[self.playground.eroot]["bintree"]
         self.bintree.populate()
+        self.loop = asyncio._wrap_loop()
 
     def tearDown(self):
+        # Do not leave a commit running if a test failed.
+        committer = self.bintree._inject_committer
+        if committer is not None:
+            committer.cancel()
+            self.loop.run_until_complete(asyncio.wait([committer]))
         self.playground.cleanup()
 
     def _copy(self, atom, suffix):
@@ -35,6 +49,107 @@ class BinarytreeInjectTestCase(TestCase):
 
     def _index_paths(self):
         return [d["PATH"] for d in self.bintree._load_pkgindex().packages]
+
+    def test_batch(self):
+        copies = [self._copy(atom, ".tmp") for atom in ATOMS]
+        with patch.object(
+            self.bintree, "_pkgindex_write", wraps=self.bintree._pkgindex_write
+        ) as write:
+            futures = [
+                self.bintree.async_inject(cpv, current_pkg_path=tmp)
+                for cpv, tmp in copies
+            ]
+            self.loop.run_until_complete(asyncio.wait(futures))
+            results = [future.result() for future in futures]
+            self.assertEqual(write.call_count, 1)
+
+        for (cpv, tmp), pkg in zip(copies, results):
+            self.assertEqual(pkg, cpv)
+            self.assertFalse(os.path.exists(tmp))
+            self.assertEqual(
+                pkg._metadata["MD5"], perform_md5(self.bintree.getname(pkg))
+            )
+            self.assertIn(pkg, self.bintree.dbapi.match(f"={pkg}"))
+
+        # binpkg-multi-instance is enabled, so each one is a new instance.
+        paths = self._index_paths()
+        self.assertEqual(len(paths), len(set(paths)))
+        self.assertEqual(len(paths), 2 * len(ATOMS))
+        for pkg in results:
+            self.assertIn(
+                self.bintree.getname(pkg)[len(self.bintree.pkgdir) + 1 :], paths
+            )
+
+    def test_same_path_in_batch(self):
+        """Two requests for one PATH in a batch leave one index entry."""
+        first = self._copy("dev-libs/A", ".tmp1")
+        second = self._copy("dev-libs/A", ".tmp2")
+        target = os.path.join(self.bintree.pkgdir, "dev-libs/A/A-1-9.gpkg.tar")
+        futures = [
+            self.bintree.async_inject(
+                cpv, current_pkg_path=tmp, allocated_pkg_path=target
+            )
+            for cpv, tmp in (first, second)
+        ]
+        self.loop.run_until_complete(asyncio.wait(futures))
+        paths = self._index_paths()
+        self.assertEqual(len(paths), len(set(paths)))
+        self.assertEqual(len(paths), len(ATOMS) + 1)
+        self.assertIn("dev-libs/A/A-1-9.gpkg.tar", paths)
+
+    def test_queue_restarts(self):
+        with patch.object(
+            self.bintree, "_pkgindex_write", wraps=self.bintree._pkgindex_write
+        ) as write:
+            for atom in ATOMS[:2]:
+                cpv, tmp = self._copy(atom, ".tmp")
+                pkg = self.loop.run_until_complete(
+                    self.bintree.async_inject(cpv, current_pkg_path=tmp)
+                )
+                self.assertEqual(pkg, cpv)
+            self.assertEqual(write.call_count, 2)
+        self.assertIsNone(self.bintree._inject_committer)
+
+    def test_invalid(self):
+        (cpv,) = self.bintree.dbapi.match("dev-libs/A")
+        missing = self.bintree.getname(cpv) + ".missing"
+        with (
+            patch.object(self.bintree, "_pkgindex_write") as write,
+            patch.object(sys, "stderr"),
+        ):
+            future = self.bintree.async_inject(cpv, current_pkg_path=missing)
+            self.assertTrue(future.done())
+            self.assertIsNone(future.result())
+            write.assert_not_called()
+
+    def test_waits_for_lock(self):
+        """While another process holds the lock, the loop keeps running."""
+        holder = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                "import sys; from portage.locks import lockfile; "
+                "lockfile(sys.argv[1], wantnewlockfile=True); "
+                "print('locked', flush=True); sys.stdin.read()",
+                self.bintree._pkgindex_file,
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            env=dict(os.environ, PYTHONPATH=os.path.dirname(portage._pym_path)),
+            text=True,
+        )
+        try:
+            self.assertEqual(holder.stdout.readline(), "locked\n")
+            cpv, tmp = self._copy("dev-libs/A", ".tmp")
+            future = self.bintree.async_inject(cpv, current_pkg_path=tmp)
+            self.loop.run_until_complete(asyncio.sleep(0.3))
+            self.assertFalse(future.done())
+            self.assertTrue(os.path.exists(tmp))
+        finally:
+            holder.stdin.close()
+            holder.wait()
+        self.assertEqual(self.loop.run_until_complete(future), cpv)
+        self.assertFalse(os.path.exists(tmp))
 
     def _assert_cache_matches_file(self):
         """The index kept for the next commit is the same as parsing it."""
