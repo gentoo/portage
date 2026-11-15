@@ -1,4 +1,4 @@
-# Copyright 2024 Gentoo Authors
+# Copyright 2024-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import os
@@ -36,12 +36,9 @@ class BinpkgFetchtestCase(TestCase):
 
         playground = ResolverPlayground(ebuilds=ebuilds, debug=debug)
         settings = playground.settings
-        eprefix = settings["EPREFIX"]
         eroot = settings["EROOT"]
         trees = playground.trees
         bindb = trees[eroot]["bintree"].dbapi
-        var_cache_edb = os.path.join(eprefix, "var", "cache", "edb")
-        user_config_dir = os.path.join(eprefix, USER_CONFIG_PATH)
 
         portage_python = portage._python_interpreter
         emerge_cmd = (
@@ -97,6 +94,16 @@ class BinpkgFetchtestCase(TestCase):
                 )
             ),
         )
+
+        self._run_steps(playground, test_commands, tmppkgdir, tmppkgdir_suffix)
+
+    def _run_steps(self, playground, test_commands, tmppkgdir, tmppkgdir_suffix):
+        debug = playground.debug
+        settings = playground.settings
+        eprefix = settings["EPREFIX"]
+        var_cache_edb = os.path.join(eprefix, "var", "cache", "edb")
+        user_config_dir = os.path.join(eprefix, USER_CONFIG_PATH)
+        portage_python = portage._python_interpreter
 
         fake_bin = os.path.join(eprefix, "bin")
         portage_tmpdir = os.path.join(eprefix, "var", "tmp", "portage")
