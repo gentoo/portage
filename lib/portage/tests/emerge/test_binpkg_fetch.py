@@ -102,10 +102,37 @@ class BinpkgFetchtestCase(TestCase):
         With parallel-fetch, every fetched package ends up in the index
         (bug #685378).
         """
+        self._test_fetch_inject(
+            "", (), {"FEATURES": "parallel-fetch -pkgdir-index-trusted"}
+        )
+
+    def testPkgPretendFetchInject(self):
+        """
+        Packages with pkg_pretend, which the Scheduler fetches before
+        pkg_pretend runs, all end up in the index (bug #685378).
+        """
+        pkg_pretend = textwrap.dedent("""
+        S="${WORKDIR}"
+
+        pkg_pretend() {
+            einfo "Hello world!"
+        }
+        """)
+        self._test_fetch_inject(pkg_pretend, ("--jobs=3",), {})
+
+    def _test_fetch_inject(self, misc_content, emerge_args, emerge_env):
+        """
+        Build three packages, then fetch them all from a binhost into an
+        empty PKGDIR and check that each one is in the index.
+        """
         debug = False
 
         ebuilds = {
-            f"dev-libs/{name}-1::local": {"EAPI": "7", "SLOT": "0"}
+            f"dev-libs/{name}-1::local": {
+                "EAPI": "7",
+                "SLOT": "0",
+                "MISC_CONTENT": misc_content,
+            }
             for name in ("A", "B", "C")
         }
 
@@ -152,8 +179,11 @@ class BinpkgFetchtestCase(TestCase):
             ),
             CommandStep(
                 returncode=os.EX_OK,
-                command=emerge_cmd + ("--oneshot", "--getbinpkgonly") + atoms,
-                env={"FEATURES": "parallel-fetch -pkgdir-index-trusted"},
+                command=emerge_cmd
+                + ("--oneshot", "--getbinpkgonly")
+                + emerge_args
+                + atoms,
+                env=emerge_env,
             ),
             FunctionStep(function=check_pkgdir),
         )

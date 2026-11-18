@@ -1230,7 +1230,6 @@ class Scheduler(PollScheduler):
                 if fetched and bintree.get_local_repo_location(x.cpv):
                     os.rename(fetched, fetcher.pkg_allocated_path)
                 elif fetched:
-                    injected_pkg = None
                     stdout_orig = sys.stdout
                     stderr_orig = sys.stderr
                     out = io.StringIO()
@@ -1238,16 +1237,18 @@ class Scheduler(PollScheduler):
                         sys.stdout = out
                         sys.stderr = out
 
-                        injected_pkg = bintree.inject(
+                        inject_future = bintree.async_inject(
                             x.cpv,
                             current_pkg_path=fetched,
                             allocated_pkg_path=fetcher.pkg_allocated_path,
+                            loop=loop,
                         )
                     finally:
                         sys.stdout = stdout_orig
                         sys.stderr = stderr_orig
 
                     output_value = out.getvalue()
+                    injected_pkg = await inject_future
                     if injected_pkg is None:
                         msg = ["Binary package is not usable:"]
                         if output_value:
