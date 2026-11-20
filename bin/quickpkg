@@ -57,7 +57,58 @@ from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.gpg import GPG
 
 
-def quickpkg_atom(options, infos, arg, eout):
+def xpak_compress_cmd(settings, eout):
+    """
+    Return the BINPKG_COMPRESS command for xpak packages, or None
+    after reporting an error.
+    """
+    binpkg_compression = settings.get("BINPKG_COMPRESS", "bzip2")
+    try:
+        compression = _compressors[binpkg_compression]
+    except KeyError as e:
+        if binpkg_compression:
+            eout.eerror(f"Invalid or unsupported compression method: {e.args[0]}")
+            return None
+        # Empty BINPKG_COMPRESS disables compression.
+        binpkg_compression = "none"
+        compression = {
+            "compress": "cat",
+            "package": "sys-apps/coreutils",
+        }
+
+    if (
+        settings.get(f"BINPKG_COMPRESS_FLAGS_{binpkg_compression.upper()}", None)
+        is not None
+    ):
+        compression["compress"] = compression["compress"].replace(
+            "${BINPKG_COMPRESS_FLAGS}",
+            f"${{BINPKG_COMPRESS_FLAGS_{binpkg_compression.upper()}}}",
+        )
+
+    try:
+        compression_binary = shlex.split(
+            varexpand(compression["compress"], mydict=settings)
+        )[0]
+    except IndexError as e:
+        eout.eerror(f"Invalid or unsupported compression method: {e.args[0]}")
+        return None
+    if find_binary(compression_binary) is None:
+        missing_package = compression["package"]
+        eout.eerror(
+            f"File compression unsupported {binpkg_compression} (missing package: {missing_package})"
+        )
+        return None
+
+    cmd = compression["compress"].replace(
+        "{JOBS}",
+        str(makeopts_to_job_count(settings.get("MAKEOPTS", "1"))),
+    )
+    cmd = shlex.split(varexpand(cmd, mydict=settings))
+    # Filter empty elements that make Popen fail
+    return [x for x in cmd if x != ""]
+
+
+def quickpkg_atom(options, infos, arg, eout, compress_cmd):
     settings = portage.settings
     eroot = portage.settings["EROOT"]
     trees = portage.db[eroot]
@@ -149,58 +200,10 @@ def quickpkg_atom(options, infos, arg, eout):
                     bintree.pkgdir, cpv + ".tbz2." + str(portage.getpid())
                 )
                 ensure_dirs(os.path.dirname(binpkg_tmpfile))
-                binpkg_compression = settings.get("BINPKG_COMPRESS", "bzip2")
-                try:
-                    compression = _compressors[binpkg_compression]
-                except KeyError as e:
-                    if binpkg_compression:
-                        eout.eerror(
-                            f"Invalid or unsupported compression method: {e.args[0]}"
-                        )
-                        return 1
-                    # Empty BINPKG_COMPRESS disables compression.
-                    binpkg_compression = "none"
-                    compression = {
-                        "compress": "cat",
-                        "package": "sys-apps/coreutils",
-                    }
-
-                if (
-                    settings.get(
-                        f"BINPKG_COMPRESS_FLAGS_{binpkg_compression.upper()}", None
-                    )
-                    is not None
-                ):
-                    compression["compress"] = compression["compress"].replace(
-                        "${BINPKG_COMPRESS_FLAGS}",
-                        f"${{BINPKG_COMPRESS_FLAGS_{binpkg_compression.upper()}}}",
-                    )
-
-                try:
-                    compression_binary = shlex.split(
-                        varexpand(compression["compress"], mydict=settings)
-                    )[0]
-                except IndexError as e:
-                    eout.eerror(
-                        f"Invalid or unsupported compression method: {e.args[0]}"
-                    )
-                    return 1
-                if find_binary(compression_binary) is None:
-                    missing_package = compression["package"]
-                    eout.eerror(
-                        f"File compression unsupported {binpkg_compression} (missing package: {missing_package})"
-                    )
-                    return 1
-
-                cmd = compression["compress"].replace(
-                    "{JOBS}",
-                    str(makeopts_to_job_count(settings.get("MAKEOPTS", "1"))),
-                )
-                cmd = shlex.split(varexpand(cmd, mydict=settings))
-                # Filter empty elements that make Popen fail
-                cmd = [x for x in cmd if x != ""]
                 with open(binpkg_tmpfile, "wb") as fobj:
-                    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=fobj)
+                    proc = subprocess.Popen(
+                        compress_cmd, stdin=subprocess.PIPE, stdout=fobj
+                    )
                     excluded_config_files = dblnk.quickpkg(
                         proc.stdin,
                         include_config=include_config,
@@ -269,7 +272,7 @@ def quickpkg_atom(options, infos, arg, eout):
     return retval
 
 
-def quickpkg_set(options, infos, arg, eout):
+def quickpkg_set(options, infos, arg, eout, compress_cmd):
     eroot = portage.settings["EROOT"]
     trees = portage.db[eroot]
     vartree = trees["vartree"]
@@ -296,11 +299,11 @@ def quickpkg_set(options, infos, arg, eout):
         return 1
     retval = os.EX_OK
     for atom in atoms:
-        retval |= quickpkg_atom(options, infos, atom, eout)
+        retval |= quickpkg_atom(options, infos, atom, eout, compress_cmd)
     return retval
 
 
-def quickpkg_extended_atom(options, infos, atom, eout):
+def quickpkg_extended_atom(options, infos, atom, eout, compress_cmd):
     eroot = portage.settings["EROOT"]
     trees = portage.db[eroot]
     vartree = trees["vartree"]
@@ -329,7 +332,7 @@ def quickpkg_extended_atom(options, infos, atom, eout):
         atoms.append(cpv_atom)
 
     for atom in atoms:
-        quickpkg_atom(options, infos, atom, eout)
+        quickpkg_atom(options, infos, atom, eout, compress_cmd)
 
 
 def quickpkg_main(options, args, eout):
@@ -353,24 +356,33 @@ def quickpkg_main(options, args, eout):
         portage.settings.features.remove("xattr")
         portage.settings.lock()
 
+    compress_cmd = None
+    if (
+        portage.settings.get("BINPKG_FORMAT", SUPPORTED_GENTOO_BINPKG_FORMATS[0])
+        == "xpak"
+    ):
+        compress_cmd = xpak_compress_cmd(portage.settings, eout)
+        if compress_cmd is None:
+            return 1
+
     infos = {}
     infos["successes"] = []
     infos["missing"] = []
     infos["config_files_excluded"] = 0
     for arg in args:
         if arg[0] == SETPREFIX:
-            quickpkg_set(options, infos, arg, eout)
+            quickpkg_set(options, infos, arg, eout, compress_cmd)
             continue
         try:
             atom = Atom(arg, allow_wildcard=True, allow_repo=True)
         except (InvalidAtom, InvalidData):
             # maybe it's valid but missing category (requires dep_expand)
-            quickpkg_atom(options, infos, arg, eout)
+            quickpkg_atom(options, infos, arg, eout, compress_cmd)
         else:
             if atom.extended_syntax:
-                quickpkg_extended_atom(options, infos, atom, eout)
+                quickpkg_extended_atom(options, infos, atom, eout, compress_cmd)
             else:
-                quickpkg_atom(options, infos, atom, eout)
+                quickpkg_atom(options, infos, atom, eout, compress_cmd)
 
     if not infos["successes"]:
         eout.eerror("No packages found")
