@@ -36,6 +36,41 @@ class ProbeCacheInvalidationTestCase(TestCase):
         finally:
             playground.cleanup()
 
+    def testReverseDependenciesGraphChanges(self):
+        """
+        _slot_operator_check_reverse_dependencies() reads _parent_atoms, so
+        its result has to follow a parent being removed.
+        """
+        ebuilds = {
+            "dev-libs/A-1": {"EAPI": "8"},
+            "dev-libs/A-2": {"EAPI": "8"},
+            "dev-libs/C-1": {"EAPI": "8", "RDEPEND": "<dev-libs/A-2"},
+        }
+        installed = {
+            "dev-libs/A-1": {"EAPI": "8"},
+            "dev-libs/C-1": {"EAPI": "8", "RDEPEND": "<dev-libs/A-2"},
+        }
+        playground = ResolverPlayground(ebuilds=ebuilds, installed=installed)
+        try:
+            dg = playground.run(["dev-libs/C"], {"--pretend": True}).depgraph
+            graph = {
+                pkg.cpv: pkg
+                for pkg in dg._dynamic_config.digraph
+                if hasattr(pkg, "cpv")
+            }
+            a1, c = graph["dev-libs/A-1"], graph["dev-libs/C-1"]
+            a2 = max(
+                pkg
+                for pkg in dg._iter_match_pkgs_any(a1.root_config, a1.slot_atom)
+                if not pkg.installed
+            )
+
+            self.assertFalse(dg._slot_operator_check_reverse_dependencies(a1, a2))
+            dg._remove_pkg(c)
+            self.assertTrue(dg._slot_operator_check_reverse_dependencies(a1, a2))
+        finally:
+            playground.cleanup()
+
     def testUseChange(self):
         """
         _slot_operator_update_probe() reads the USE of the replacement
@@ -94,8 +129,12 @@ class ProbeCacheInvalidationTestCase(TestCase):
                     if getattr(pkg, "cp", None) == "dev-libs/Z"
                 )
                 dg._select_atoms_probe(z.root, z)
+                dg._slot_operator_check_reverse_dependencies(z, z)
                 self.assertEqual(
                     bool(dg._dynamic_config._select_atoms_probe_cache), cached
+                )
+                self.assertEqual(
+                    bool(dg._dynamic_config._slot_op_reverse_deps_cache), cached
                 )
         finally:
             playground.cleanup()
