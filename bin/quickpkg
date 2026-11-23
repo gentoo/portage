@@ -15,7 +15,11 @@ if (
 
 
 import argparse
+import collections
+import contextlib
 import errno
+import functools
+import io
 import math
 import shlex
 import signal
@@ -46,7 +50,7 @@ from portage.exception import (
     PackageSetNotFound,
     PermissionDenied,
 )
-from portage.util import ensure_dirs, varexpand, _xattr
+from portage.util import ensure_dirs, varexpand, writemsg, _xattr
 from portage.util.cpuinfo import makeopts_to_job_count
 
 xattr = _xattr.xattr
@@ -54,6 +58,8 @@ from portage._sets import load_default_config, SETPREFIX
 from portage.process import find_binary
 from portage.util.compression_probe import _compressors
 from portage.util._eventloop.global_event_loop import global_event_loop
+from portage.util.futures import asyncio
+from portage.util.futures.executor.fork import ForkExecutor
 from portage.gpg import GPG
 
 
@@ -108,13 +114,16 @@ def xpak_compress_cmd(settings, eout):
     return [x for x in cmd if x != ""]
 
 
-def quickpkg_build(options, cpv, compress_cmd):
+def quickpkg_build(options, cpv, compress_cmd, read=False):
     """
     Build a binary package for an installed package into a temporary
     file in PKGDIR. The caller holds the vdb lock.
 
+    @param read: Also read the package's metadata and checksums for
+            binarytree.async_inject, so a forked caller can do that work.
     @return: A dict with the temporary file path ("tmpfile", None on
-            failure), the "excluded" config files and an "error" message.
+            failure), the "excluded" config files, an "error" message
+            and, if requested, the "read" data.
     """
     settings = portage.settings
     trees = portage.db[settings["EROOT"]]
@@ -124,7 +133,7 @@ def quickpkg_build(options, cpv, compress_cmd):
 
     include_config = options.include_config == "y"
     include_unmodified_config = options.include_unmodified_config == "y"
-    result = {"tmpfile": None, "excluded": [], "error": None}
+    result = {"tmpfile": None, "excluded": [], "error": None, "read": None}
 
     binpkg_format = settings.get("BINPKG_FORMAT", SUPPORTED_GENTOO_BINPKG_FORMATS[0])
     try:
@@ -173,6 +182,20 @@ def quickpkg_build(options, cpv, compress_cmd):
         return result
 
     result["tmpfile"] = binpkg_tmpfile
+    if read:
+        result["read"] = bintree._inject_read(cpv, binpkg_tmpfile)
+    return result
+
+
+def quickpkg_build_child(options, cpv, compress_cmd):
+    """
+    Run quickpkg_build in a forked process. Output is returned so that
+    the parent can show it with the rest of the package's messages.
+    """
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        result = quickpkg_build(options, cpv, compress_cmd, read=True)
+    result["output"] = out.getvalue()
     return result
 
 
@@ -208,7 +231,156 @@ def quickpkg_finish(infos, eout, cpv, result, pkg_info):
     return os.EX_OK
 
 
-def quickpkg_atom(options, infos, arg, eout, compress_cmd):
+class _BufferedEOutput(portage.output.EOutput):
+    """An EOutput that saves its messages for _QuickpkgJobs to show."""
+
+    def __init__(self, package):
+        super().__init__()
+        self.package = package
+        self.cpv = None
+        self.chunks = []
+        self.future = None
+        self.finish = None
+
+    def _write(self, f, s):
+        self.chunks.append((f is sys.stderr, s))
+
+
+class _QueueEOutput(portage.output.EOutput):
+    """
+    The EOutput for messages that are not about one package. It holds
+    them back while earlier packages are still being built.
+    """
+
+    def __init__(self, jobs):
+        super().__init__()
+        self._jobs = jobs
+
+    def _write(self, f, s):
+        self._jobs.write(f is sys.stderr, s)
+
+
+class _QuickpkgJobs:
+    """
+    Build packages in forked processes, inject each one as it finishes,
+    and show each package's messages in the order it was requested.
+
+    The vdb lock that each build needs is taken in this process and
+    held while the forked build runs, and released when it finishes. A job
+    slot is free again as soon as its build finishes, so the next build
+    does not wait for the previous one to be injected.
+    """
+
+    def __init__(self, jobs):
+        self._jobs = jobs
+        self._loop = global_event_loop()
+        self._executor = ForkExecutor(max_workers=jobs, loop=self._loop)
+        self._output = collections.deque()
+        # Futures for builds in progress, and for all packages that
+        # have not been injected yet.
+        self._building = set()
+        self._pending = set()
+
+    def package_output(self):
+        """
+        Wait until another package can be built, then return the EOutput
+        for its messages. Until it is passed to submit, the package is
+        treated as finished, in case it is skipped.
+        """
+        while len(self._building) >= self._jobs:
+            self._wait()
+        eout = _BufferedEOutput(True)
+        self._output.append(eout)
+        return eout
+
+    def write(self, stderr, s):
+        if not self._output:
+            self._write(stderr, s)
+            return
+        last = self._output[-1]
+        if last.package:
+            last = _BufferedEOutput(False)
+            self._output.append(last)
+        last.chunks.append((stderr, s))
+
+    @staticmethod
+    def _write(stderr, s):
+        writemsg(s, noiselevel=-1, fd=sys.stderr if stderr else sys.stdout)
+
+    def submit(self, options, cpv, compress_cmd, eout, finish, unlock):
+        """
+        Start building cpv. When the build finishes, call unlock, then
+        inject the package, then call finish(result, pkg_info) to report
+        the result through eout, which package_output returned.
+        """
+        build = self._executor.submit(quickpkg_build_child, options, cpv, compress_cmd)
+        self._building.add(build)
+        build.add_done_callback(self._building.discard)
+        build.add_done_callback(lambda _: unlock())
+        eout.future = asyncio.ensure_future(
+            self._inject(cpv, eout, build), loop=self._loop
+        )
+        eout.cpv = cpv
+        eout.finish = finish
+        self._pending.add(eout.future)
+        eout.future.add_done_callback(self._pending.discard)
+        self._flush()
+
+    async def _inject(self, cpv, eout, build):
+        result = await build
+        eout.chunks.append((False, result.pop("output")))
+        if result["tmpfile"] is None:
+            return result, None
+
+        bintree = portage.db[portage.settings["EROOT"]]["bintree"]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            inject_future = bintree.async_inject(
+                cpv,
+                current_pkg_path=result["tmpfile"],
+                read=result["read"],
+                loop=self._loop,
+            )
+        eout.chunks.append((False, out.getvalue()))
+        return result, await inject_future
+
+    def _wait(self):
+        self._loop.run_until_complete(
+            asyncio.wait(
+                self._building | self._pending,
+                loop=self._loop,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+        )
+        self._flush()
+
+    def _flush(self):
+        while self._output:
+            eout = self._output[0]
+            if eout.future is not None:
+                if not eout.future.done():
+                    break
+                try:
+                    result, pkg_info = eout.future.result()
+                except Exception as e:
+                    eout.eend(1)
+                    eout.eerror(f"Failed to create package: '{eout.cpv}': {e}")
+                else:
+                    eout.finish(result, pkg_info)
+            self._output.popleft()
+            for stderr, s in eout.chunks:
+                if s:
+                    self._write(stderr, s)
+
+    def drain(self):
+        """Wait for all builds and show the remaining messages."""
+        while self._pending:
+            self._wait()
+        self._flush()
+        self._executor.shutdown()
+
+
+def quickpkg_atom(options, infos, arg, eout, compress_cmd, jobs):
     settings = portage.settings
     eroot = portage.settings["EROOT"]
     trees = portage.db[eroot]
@@ -241,6 +413,7 @@ def quickpkg_atom(options, infos, arg, eout, compress_cmd):
     pkgs_for_arg = 0
     retval = 0
     for cpv in matches:
+        pkg_eout = eout if jobs is None else jobs.package_output()
         dblnk = vardb._dblink(cpv)
         have_lock = False
 
@@ -261,18 +434,18 @@ def quickpkg_atom(options, infos, arg, eout, compress_cmd):
             try:
                 restrict = use_reduce(restrict, uselist=use, flat=True)
             except InvalidDependString as e:
-                eout.eerror(
+                pkg_eout.eerror(
                     "Invalid RESTRICT metadata " + f"for '{cpv}': {str(e)}; skipping"
                 )
                 del e
                 continue
             if "bindist" in iuse and "bindist" not in use:
-                eout.ewarn(f"{cpv}: package was emerged with USE=-bindist!")
-                eout.ewarn(f"{cpv}: it might not be legal to redistribute this.")
+                pkg_eout.ewarn(f"{cpv}: package was emerged with USE=-bindist!")
+                pkg_eout.ewarn(f"{cpv}: it might not be legal to redistribute this.")
             elif "bindist" in restrict:
-                eout.ewarn(f"{cpv}: package has RESTRICT=bindist!")
-                eout.ewarn(f"{cpv}: it might not be legal to redistribute this.")
-            eout.ebegin(f"Building package for {cpv}")
+                pkg_eout.ewarn(f"{cpv}: package has RESTRICT=bindist!")
+                pkg_eout.ewarn(f"{cpv}: it might not be legal to redistribute this.")
+            pkg_eout.ebegin(f"Building package for {cpv}")
             pkgs_for_arg += 1
             existing_metadata = dict(
                 zip(fix_metadata_keys, vardb.aux_get(cpv, fix_metadata_keys))
@@ -287,6 +460,19 @@ def quickpkg_atom(options, infos, arg, eout, compress_cmd):
                     update_metadata[k] = v
             if update_metadata:
                 vardb.aux_update(cpv, update_metadata)
+
+            if jobs is not None:
+                jobs.submit(
+                    options,
+                    cpv,
+                    compress_cmd,
+                    pkg_eout,
+                    functools.partial(quickpkg_finish, infos, pkg_eout, cpv),
+                    dblnk.unlockdb if have_lock else lambda: None,
+                )
+                # _QuickpkgJobs releases the lock when the build finishes.
+                have_lock = False
+                continue
 
             result = quickpkg_build(options, cpv, compress_cmd)
         finally:
@@ -304,7 +490,7 @@ def quickpkg_atom(options, infos, arg, eout, compress_cmd):
     return retval
 
 
-def quickpkg_set(options, infos, arg, eout, compress_cmd):
+def quickpkg_set(options, infos, arg, eout, compress_cmd, jobs):
     eroot = portage.settings["EROOT"]
     trees = portage.db[eroot]
     vartree = trees["vartree"]
@@ -331,11 +517,11 @@ def quickpkg_set(options, infos, arg, eout, compress_cmd):
         return 1
     retval = os.EX_OK
     for atom in atoms:
-        retval |= quickpkg_atom(options, infos, atom, eout, compress_cmd)
+        retval |= quickpkg_atom(options, infos, atom, eout, compress_cmd, jobs)
     return retval
 
 
-def quickpkg_extended_atom(options, infos, atom, eout, compress_cmd):
+def quickpkg_extended_atom(options, infos, atom, eout, compress_cmd, jobs):
     eroot = portage.settings["EROOT"]
     trees = portage.db[eroot]
     vartree = trees["vartree"]
@@ -364,7 +550,7 @@ def quickpkg_extended_atom(options, infos, atom, eout, compress_cmd):
         atoms.append(cpv_atom)
 
     for atom in atoms:
-        quickpkg_atom(options, infos, atom, eout, compress_cmd)
+        quickpkg_atom(options, infos, atom, eout, compress_cmd, jobs)
 
 
 def quickpkg_main(options, args, eout):
@@ -397,24 +583,33 @@ def quickpkg_main(options, args, eout):
         if compress_cmd is None:
             return 1
 
+    jobs = None
+    if options.jobs > 1:
+        jobs = _QuickpkgJobs(options.jobs)
+        eout = _QueueEOutput(jobs)
+
     infos = {}
     infos["successes"] = []
     infos["missing"] = []
     infos["config_files_excluded"] = 0
     for arg in args:
         if arg[0] == SETPREFIX:
-            quickpkg_set(options, infos, arg, eout, compress_cmd)
+            quickpkg_set(options, infos, arg, eout, compress_cmd, jobs)
             continue
         try:
             atom = Atom(arg, allow_wildcard=True, allow_repo=True)
         except (InvalidAtom, InvalidData):
             # maybe it's valid but missing category (requires dep_expand)
-            quickpkg_atom(options, infos, arg, eout, compress_cmd)
+            quickpkg_atom(options, infos, arg, eout, compress_cmd, jobs)
         else:
             if atom.extended_syntax:
-                quickpkg_extended_atom(options, infos, atom, eout, compress_cmd)
+                quickpkg_extended_atom(options, infos, atom, eout, compress_cmd, jobs)
             else:
-                quickpkg_atom(options, infos, atom, eout, compress_cmd)
+                quickpkg_atom(options, infos, atom, eout, compress_cmd, jobs)
+
+    if jobs is not None:
+        jobs.drain()
+        eout = portage.output.EOutput()
 
     if not infos["successes"]:
         eout.eerror("No packages found")
@@ -479,12 +674,21 @@ if __name__ == "__main__":
         metavar="<y|n>",
         help="include files protected by CONFIG_PROTECT that have not been modified since installation (as a security precaution, default is 'n')",
     )
+    parser.add_argument(
+        "-j",
+        "--jobs",
+        type=int,
+        default=1,
+        help="number of packages to build at once (default is 1)",
+    )
     options, args = parser.parse_known_args(sys.argv[1:])
     if not options.ignore_default_opts:
         default_opts = shlex.split(portage.settings.get("QUICKPKG_DEFAULT_OPTS", ""))
         options, args = parser.parse_known_args(default_opts + sys.argv[1:])
     if not args:
         parser.error("no packages atoms given")
+    if options.jobs < 1:
+        parser.error(f"invalid number of jobs: {options.jobs}")
     try:
         umask = int(options.umask, 8)
     except ValueError:

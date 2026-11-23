@@ -1,4 +1,4 @@
-.TH "QUICKPKG" "1" "Apr 2019" "Portage @VERSION@" "Portage"
+.TH "QUICKPKG" "1" "Nov 2026" "Portage @VERSION@" "Portage"
 .SH NAME
 quickpkg \- creates portage packages
 .SH SYNOPSIS
@@ -40,6 +40,14 @@ default is 'n').
 Include files protected by CONFIG_PROTECT that have not been modified
 since installation (as a security precaution, default is 'n').
 .TP
+.BR "\-j JOBS" ", " "\-\-jobs=JOBS"
+Build up to \fIJOBS\fR packages at once (default is 1).
+Messages for each package are shown together, in the order the packages
+were requested.
+While packages are being built, the package database is locked, so other
+Portage processes that install or remove packages wait.
+Each \fBBINPKG_COMPRESS\fR process may also use several threads.
+.TP
 .BR \-\-umask=UMASK
 The umask used during package creation (default is 0077).
 .SH "EXAMPLES"
@@ -57,6 +65,9 @@ planeshift
 .br
 .B quickpkg
 @system
+.br
+.B quickpkg
+\-\-jobs=8 @world
 .SH "REPORTING BUGS"
 Please report bugs via https://bugs.gentoo.org/
 .SH AUTHORS
