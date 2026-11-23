@@ -809,9 +809,8 @@ __eapi4_src_install() {
 		emake DESTDIR="${D}" install
 	fi
 
-	# To use declare -p determines whether a variable was declared but not
-	# whether it was set. Unfortunately, the language of EAPI 4 requires
-	# that it be this way.
+	# For EAPIs 4 and 5, PMS requires that the default documentation be
+	# installed if DOCS is undeclared, rather than unassigned.
 	# https://projects.gentoo.org/pms/4/pms.html#x1-10400010.1.9
 	if ! declare -p DOCS &>/dev/null ; then
 		local d
@@ -985,11 +984,12 @@ if ___eapi_has_einstalldocs; then
 	einstalldocs() (
 		local f
 
-		# The implementation deviates from PMS, which purports to be
-		# concerned with whether the "DOCS variable is unset". In fact,
-		# the implementation checks whether the variable is undeclared.
-		# However, it is PMS that is in the wrong. See bug #962934.
-		if [[ ! ${DOCS@A} ]]; then
+		# PMS requires that the default documentation be installed if
+		# DOCS is unassigned. An empty array counts as assigned, but an
+		# array declared without a value does not. These two cases are
+		# distinguished by checking the output of the declare builtin
+		# for an <equals-sign>.
+		if [[ ${ declare -p DOCS 2>/dev/null; } != *=* ]]; then
 			for f in README* ChangeLog AUTHORS NEWS TODO CHANGES \
 				THANKS BUGS FAQ CREDITS CHANGELOG
 			do
