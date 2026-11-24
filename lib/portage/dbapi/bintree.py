@@ -492,6 +492,15 @@ class bindbapi(fakedbapi):
         return filesdict
 
 
+# When every queued async_inject request allows it, wait up to this many
+# times as long as the last commit took, and at most this many seconds,
+# before the next commit. This bounds the share of time spent committing,
+# and with it the number of commits, without adding much delay when
+# commits are cheap.
+_INJECT_LINGER_FACTOR = 4
+_INJECT_LINGER_MAX = 1.0
+
+
 # The parts of an inject call computed before taking the lock.
 _InjectRequest = collections.namedtuple(
     "_InjectRequest",
@@ -546,8 +555,11 @@ class binarytree:
         # Pending async_inject requests, and the task committing them.
         self._inject_queue = []
         self._inject_committer = None
-        # The index as written by the last commit.
+        self._inject_wakeup = None
+        # The index as written by the last commit, and how long that
+        # commit took.
         self._inject_pkgindex = None
+        self._inject_commit_duration = 0.0
         self._pkgindex_keys = self.dbapi._aux_cache_keys.copy()
         self._pkgindex_keys.update(["CPV", "SIZE"])
         self._pkgindex_aux_keys = [
@@ -1947,7 +1959,13 @@ class binarytree:
         return result
 
     def async_inject(
-        self, cpv, current_pkg_path=None, allocated_pkg_path=None, read=None, loop=None
+        self,
+        cpv,
+        current_pkg_path=None,
+        allocated_pkg_path=None,
+        read=None,
+        linger=False,
+        loop=None,
     ):
         """
         Asynchronous variant of inject. The package is read and validated
@@ -1960,6 +1978,11 @@ class binarytree:
         @param read: The result of a prior _inject_read call for
                current_pkg_path, or None to read the package here.
         @type read: dict
+        @param linger: Allow the commit to wait briefly for more requests,
+               so that a steady stream of them is committed in fewer,
+               larger batches. Pass True only if the caller does not
+               wait for the result before it can submit more requests.
+        @type linger: bool
         @rtype: asyncio.Future
         @return: A future whose result is a _pkg_str instance on success,
                or None if the package is missing or invalid.
@@ -1971,7 +1994,13 @@ class binarytree:
             result.set_result(None)
             return result
 
-        self._inject_queue.append((req, result))
+        self._inject_queue.append((req, result, linger))
+        if (
+            not linger
+            and self._inject_wakeup is not None
+            and not self._inject_wakeup.done()
+        ):
+            self._inject_wakeup.set_result(None)
         if self._inject_committer is None:
             self._inject_committer = asyncio.ensure_future(
                 self._inject_commit_queue(loop), loop=loop
@@ -1993,6 +2022,24 @@ class binarytree:
         batch = []
         try:
             while self._inject_queue:
+                if self._inject_commit_duration and all(
+                    item[2] for item in self._inject_queue
+                ):
+                    # Let more requests join this commit; see
+                    # _INJECT_LINGER_FACTOR. A request that does not allow
+                    # this ends the wait.
+                    self._inject_wakeup = loop.create_future()
+                    try:
+                        await asyncio.wait(
+                            [self._inject_wakeup],
+                            timeout=min(
+                                _INJECT_LINGER_FACTOR * self._inject_commit_duration,
+                                _INJECT_LINGER_MAX,
+                            ),
+                            loop=loop,
+                        )
+                    finally:
+                        self._inject_wakeup = None
                 os.makedirs(self.pkgdir, exist_ok=True)
                 delay = 0.01
                 while True:
@@ -2009,14 +2056,16 @@ class binarytree:
                         break
 
                 batch, self._inject_queue = self._inject_queue, []
+                start = time.monotonic()
                 try:
                     results = self._inject_commit([item[0] for item in batch])
                 except Exception as e:
                     results = [e] * len(batch)
                 finally:
                     unlockfile(pkgindex_lock)
+                    self._inject_commit_duration = time.monotonic() - start
 
-                for (req, future), result in zip(batch, results):
+                for (_req, future, _linger), result in zip(batch, results):
                     if future.done():
                         continue
                     if isinstance(result, Exception):

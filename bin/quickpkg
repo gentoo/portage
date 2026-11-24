@@ -339,6 +339,7 @@ class _QuickpkgJobs:
                 cpv,
                 current_pkg_path=result["tmpfile"],
                 read=result["read"],
+                linger=bool(self._building),
                 loop=self._loop,
             )
         eout.chunks.append((False, out.getvalue()))

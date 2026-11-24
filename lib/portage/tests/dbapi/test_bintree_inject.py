@@ -7,9 +7,8 @@ import subprocess
 import sys
 from unittest.mock import patch
 
-import portage
 from portage.checksum import perform_md5
-from portage.tests import TestCase
+from portage.tests import TestCase, get_pythonpath
 from portage.tests.resolver.ResolverPlayground import ResolverPlayground
 from portage.util.futures import asyncio
 
@@ -135,7 +134,7 @@ class BinarytreeInjectTestCase(TestCase):
             ],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            env=dict(os.environ, PYTHONPATH=os.path.dirname(portage._pym_path)),
+            env=dict(os.environ, PYTHONPATH=get_pythonpath()),
             text=True,
         )
         try:
@@ -200,3 +199,57 @@ class BinarytreeInjectTestCase(TestCase):
         cpvs = [d["CPV"] for d in self.bintree._load_pkgindex().packages]
         self.assertNotIn("dev-libs/B-1", cpvs)
         self.assertEqual(len(cpvs), len(ATOMS) + 1)
+
+    def test_linger(self):
+        """After a slow commit, the next one waits for more requests."""
+        self.bintree._inject_commit_duration = 0.25
+        copies = [self._copy(atom, ".tmp") for atom in ATOMS]
+
+        async def inject_spread():
+            futures = []
+            for cpv, tmp in copies:
+                futures.append(
+                    self.bintree.async_inject(cpv, current_pkg_path=tmp, linger=True)
+                )
+                await asyncio.sleep(0.05)
+            for future in futures:
+                await future
+
+        with patch.object(
+            self.bintree, "_pkgindex_write", wraps=self.bintree._pkgindex_write
+        ) as write:
+            self.loop.run_until_complete(inject_spread())
+            self.assertEqual(write.call_count, 1)
+        self.assertEqual(len(self._index_paths()), 2 * len(ATOMS))
+
+    def test_linger_not_allowed(self):
+        """A request that does not allow lingering is committed at once."""
+        self.bintree._inject_commit_duration = 10
+        cpv, tmp = self._copy("dev-libs/A", ".tmp")
+        future = self.bintree.async_inject(cpv, current_pkg_path=tmp)
+        self.loop.run_until_complete(asyncio.wait([future], timeout=0.5))
+        self.assertTrue(future.done())
+
+    def test_linger_ended(self):
+        """A request that does not allow lingering ends the wait."""
+        self.bintree._inject_commit_duration = 10
+        copies = [self._copy(atom, ".tmp") for atom in ATOMS[:2]]
+
+        async def inject():
+            first = self.bintree.async_inject(
+                copies[0][0], current_pkg_path=copies[0][1], linger=True
+            )
+            await asyncio.sleep(0.1)
+            self.assertFalse(first.done())
+            second = self.bintree.async_inject(
+                copies[1][0], current_pkg_path=copies[1][1]
+            )
+            await asyncio.wait([first, second], timeout=0.5)
+            self.assertTrue(first.done())
+            self.assertTrue(second.done())
+
+        with patch.object(
+            self.bintree, "_pkgindex_write", wraps=self.bintree._pkgindex_write
+        ) as write:
+            self.loop.run_until_complete(inject())
+            self.assertEqual(write.call_count, 1)
