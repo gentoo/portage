@@ -1371,6 +1371,8 @@ def _mergelist_str(x, depgraph):
             mergelist_str = f"[{desc}]{mergelist_str}"
         if x.root != depgraph._frozen_config._running_root.root:
             mergelist_str += "{targetroot}"
+        if depgraph.will_buildpkgonly(x):
+            mergelist_str += "{buildpkgonly}"
     return mergelist_str
 
 
