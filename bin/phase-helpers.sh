@@ -805,6 +805,9 @@ __eapi2_src_compile() {
 }
 
 __eapi4_src_install() {
+	local -a REPLY
+	local path
+
 	if [[ -f Makefile || -f GNUmakefile || -f makefile ]] ; then
 		emake DESTDIR="${D}" install
 	fi
@@ -812,36 +815,47 @@ __eapi4_src_install() {
 	# For EAPIs 4 and 5, PMS requires that the default documentation be
 	# installed if DOCS is undeclared, rather than unassigned.
 	# https://projects.gentoo.org/pms/4/pms.html#x1-10400010.1.9
-	if ! declare -p DOCS &>/dev/null ; then
-		local d
-		for d in README* ChangeLog AUTHORS NEWS TODO CHANGES \
-				THANKS BUGS FAQ CREDITS CHANGELOG ; do
-			[[ -s "${d}" ]] && dodoc "${d}"
+	if ! declare -p DOCS &>/dev/null; then
+		for path in \
+			README* ChangeLog AUTHORS NEWS TODO CHANGES THANKS \
+			BUGS FAQ CREDITS CHANGELOG
+		do
+			[[ -s ${path} ]] && dodoc "${path}"
 		done
-	elif [[ ${DOCS@a} == *a* ]] ; then
-		dodoc "${DOCS[@]}"
 	else
-		dodoc ${DOCS}
+		__expand_words "${DOCS@a}" "${DOCS[@]}"
+		dodoc "${REPLY[@]}"
 	fi
 }
 
 __eapi6_src_prepare() {
-	local -a patches
+	local -a REPLY
 
-	if _=${| __expand_patches && patches=( "${REPLY[@]}" ); }; then
-		eapply "$@" "${patches[@]}"
+	if __expand_words "${PATCHES@a}" "${PATCHES[@]}"; then
+		eapply "$@" "${REPLY[@]}"
 	fi
 	eapply_user
 }
 
-__expand_patches() {
+__expand_words() {
+	local attr=$1
 	local IFS
+	shift
 
-	if [[ ${PATCHES@a} == *a* ]]; then
-		REPLY=( "${PATCHES[@]}" )
-	else
-		REPLY=( ${PATCHES} )
-	fi
+	case ${attr} in
+		*a*)
+			REPLY=( "$@" )
+			;;
+		*A*)
+			# PMS makes no provision for associative arrays, and
+			# there is no telling whether the keys or the values
+			# ought to be the words. Yield none.
+			REPLY=()
+			;;
+		*)
+			# shellcheck disable=2206
+			REPLY=( $* )
+	esac
 	(( ${#REPLY[@]} ))
 }
 
@@ -982,7 +996,8 @@ fi
 
 if ___eapi_has_einstalldocs; then
 	einstalldocs() (
-		local f
+		local -a REPLY
+		local file
 
 		# PMS requires that the default documentation be installed if
 		# DOCS is unassigned. An empty array counts as assigned, but an
@@ -990,25 +1005,20 @@ if ___eapi_has_einstalldocs; then
 		# distinguished by checking the output of the declare builtin
 		# for an <equals-sign>.
 		if [[ ${ declare -p DOCS 2>/dev/null; } != *=* ]]; then
-			for f in README* ChangeLog AUTHORS NEWS TODO CHANGES \
+			for file in \
+				README* ChangeLog AUTHORS NEWS TODO CHANGES \
 				THANKS BUGS FAQ CREDITS CHANGELOG
 			do
-				if [[ -f ${f} && -s ${f} ]]; then
-					docinto / && dodoc "${f}"
+				if [[ -f ${file} && -s ${file} ]]; then
+					docinto / && dodoc "${file}"
 				fi
 			done
-		elif [[ ${DOCS@a} == *a* ]] && (( ${#DOCS[@]} )); then
-			docinto / && dodoc -r "${DOCS[@]}"
-		elif [[ ${DOCS@a} != *[aA]* && ${DOCS} ]]; then
-			# shellcheck disable=2086
-			docinto / && dodoc -r ${DOCS}
+		elif __expand_words "${DOCS@a}" "${DOCS[@]}"; then
+			docinto / && dodoc -r "${REPLY[@]}"
 		fi
 
-		if [[ ${HTML_DOCS@a} == *a* ]] && (( ${#HTML_DOCS[@]} )); then
-			docinto html && dodoc -r "${HTML_DOCS[@]}"
-		elif [[ ${HTML_DOCS@a} != *[aA]* && ${HTML_DOCS} ]]; then
-			# shellcheck disable=2086
-			docinto html && dodoc -r ${HTML_DOCS}
+		if __expand_words "${HTML_DOCS@a}" "${HTML_DOCS[@]}"; then
+			docinto html && dodoc -r "${REPLY[@]}"
 		fi
 	)
 fi
