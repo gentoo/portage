@@ -1,8 +1,11 @@
-# Copyright 1999-2024 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 from portage.dep import _repo_separator
-from portage.output import colorize
+from portage.output import (
+    colorize,
+    darkgreen,
+)
 
 from _emerge.CompositeTask import CompositeTask
 
@@ -14,7 +17,7 @@ class PackageMerge(CompositeTask):
         return (
             not self.merge.build_opts.fetchonly
             and not self.merge.build_opts.pretend
-            and not self.merge.build_opts.buildpkgonly
+            and not self.merge.buildpkgonly
         )
 
     def _make_msg(self, pkg, action_desc, preposition, counter_str):
@@ -25,7 +28,7 @@ class PackageMerge(CompositeTask):
         msg = f"{action_desc} {counter_str}{colorize(pkg_color, pkg.cpv + _repo_separator + pkg.repo)}"
 
         if pkg.root_config.settings["ROOT"] != "/":
-            msg += f" {preposition} {pkg.root}"
+            msg += f" {preposition} {darkgreen(pkg.root)}"
 
         return msg
 
