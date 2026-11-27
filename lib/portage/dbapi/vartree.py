@@ -357,6 +357,7 @@ class MoveReason(Enum):
     # Truthy reasons (Move needed)
     FILE_MISSING_OR_NOT_REGULAR = auto()
     MODE_DIFFERS = auto()
+    OWNER_DIFFERS = auto()
     VDB_HASH_DIFFERS = auto()
     XATTR_DIFFERS = auto()
     CONTENT_DIFFERS = auto()
@@ -5788,7 +5789,6 @@ class dblink:
         mysrc = join(srcroot, relative_path)
         mydest = join(destroot, relative_path)
         myrealdest = join(sep, relative_path)
-        mymode = mystat.st_mode
 
         mymd5 = perform_md5(mysrc)
 
@@ -5855,7 +5855,7 @@ class dblink:
 
         if moveme:
             needs_move_reason = self._needs_move(
-                mysrc, mydest, mymode, mydmode, mymd5, myrealdest
+                mysrc, mydest, mystat, mydmode, mymd5, myrealdest
             )
             if needs_move_reason:
                 mymtime = movefile(
@@ -6897,20 +6897,31 @@ class dblink:
         finally:
             self.unlockdb()
 
-    def _needs_move(self, mysrc, mydest, mymode, mydmode, mymd5=None, myrealdest=None):
+    def _needs_move(self, mysrc, mydest, mystat, mydmode, mymd5=None, myrealdest=None):
         """
         Checks whether the given file at |mysrc| needs to be moved to |mydest| or if
         they are identical.
 
-        Takes file mode and extended attributes into account.
+        Takes file mode, ownership and extended attributes into account.
         Should only be used for regular files.
         """
         from portage.util import writemsg
 
         if mydmode is None or not stat.S_ISREG(mydmode):
             return MoveReason.FILE_MISSING_OR_NOT_REGULAR
-        if mymode != mydmode:
+        if mystat.st_mode != mydmode:
             return MoveReason.MODE_DIFFERS
+
+        try:
+            mydstat = os.lstat(mydest)
+        except OSError:
+            return MoveReason.FILE_MISSING_OR_NOT_REGULAR
+
+        # movefile() gives the destination the ownership of the source.
+        # Changing the ownership does not change the mtime, so this has to
+        # be checked before the VDB hash (bug #984068).
+        if mystat.st_uid != mydstat.st_uid or mystat.st_gid != mydstat.st_gid:
+            return MoveReason.OWNER_DIFFERS
 
         # Instead of doing a full file content comparison, we can check if the file's
         # modification time matches the one recorded in the var database (VDB).
@@ -6927,10 +6938,7 @@ class dblink:
                 data = self._installed_instance.getcontents()[k]
                 if data[0] == "obj":
                     vdb_mtime = data[1]
-                    try:
-                        mydest_mtime = str(os.lstat(mydest).st_mtime_ns // 1000000000)
-                    except OSError:
-                        mydest_mtime = None
+                    mydest_mtime = str(mydstat.st_mtime_ns // 1000000000)
                     if mydest_mtime == vdb_mtime:
                         vdb_md5 = data[2]
                         return (
