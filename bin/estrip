@@ -652,7 +652,7 @@ for inode_link in *; do
 				# for the sake of supporting brace-expansion.
 				# To support it amounts to a grave anti-feature.
 				# It really ought to be dropped.
-				shopt -o -s noglob
+				set -o noglob
 				eval "printf '%s\\0' ${STRIP_MASK}"
 			)
 		fi
