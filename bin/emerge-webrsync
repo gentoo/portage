@@ -76,7 +76,7 @@ main() {
 		die "repos.conf validation failed"
 	fi
 
-	(( opt[debug] )) && set -x
+	(( opt[debug] )) && set -o xtrace
 
 	if [[ -v 'opt[revert]' ]]; then
 		emaint revisions --purgerepos="${repo_name}"

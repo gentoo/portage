@@ -115,7 +115,7 @@ __helpers_die() {
 die() {
 	local retval=$?
 
-	set +x # tracing only produces useless noise here
+	set +o xtrace # tracing only produces useless noise here
 	local IFS=$' \t\n'
 
 	if ___eapi_die_supports_nonfatal && [[ $1 == -n ]]; then

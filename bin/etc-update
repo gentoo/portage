@@ -797,7 +797,7 @@ while [[ -n $1 ]] ; do
 	esac
 	shift
 done
-${SET_X} && set -x
+${SET_X} && set -o xtrace
 
 if [[ ${OS_FAMILY} == 'rpm' ]]; then
 	PORTAGE_CONFIGROOT='/'

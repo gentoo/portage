@@ -457,7 +457,7 @@ __try_source() {
 			debug_on=true
 		fi
 
-		${debug_on} && set -x
+		${debug_on} && set -o xtrace
 		# If $- contains x, then tracing has already been enabled
 		# elsewhere for some reason. We preserve its state so as
 		# not to interfere.
@@ -466,7 +466,7 @@ __try_source() {
 		else
 			__qa_source "${1}"
 		fi
-		${debug_on} && set +x
+		${debug_on} && set +o xtrace
 	fi
 }
 # === === === === === === === === === === === === === === === === === ===
@@ -665,9 +665,9 @@ if [[ ${EBUILD_PHASE} != clean?(rm) ]]; then
 		if [[ ${PORTAGE_DEBUG} != 1 || $- == *x* ]] ; then
 			source "${EBUILD}" || die "error sourcing ebuild"
 		else
-			set -x
+			set -o xtrace
 			source "${EBUILD}" || die "error sourcing ebuild"
-			set +x
+			set +o xtrace
 		fi
 
 		# Reset IFS, in case it was poisoned by sourcing the ebuild.

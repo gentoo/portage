@@ -16,7 +16,7 @@ cython_dep_check() {
 		# if they're shown in the trace.
 		local reset_debug=0
 		if [[ $- == *x* ]] ; then
-			set +x
+			set +o xtrace
 			reset_debug=1
 		fi
 
@@ -37,7 +37,7 @@ cython_dep_check() {
 			__vecho -ne '\n'
 		fi
 
-		[[ ${reset_debug} = 1 ]] && set -x
+		[[ ${reset_debug} = 1 ]] && set -o xtrace
 	fi
 }
 

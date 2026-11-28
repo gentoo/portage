@@ -1089,9 +1089,9 @@ __ebuild_main() {
 		if [[ ${PORTAGE_DEBUG} != 1 || $- == *x* ]]; then
 			__ebuild_phase_with_hooks pkg_${1}
 		else
-			set -x
+			set -o xtrace
 			__ebuild_phase_with_hooks pkg_${1}
-			set +x
+			set +o xtrace
 		fi
 		if [[ -n ${PORTAGE_UPDATE_ENV} ]] ; then
 			# Update environment.bz2 in case installation phases
@@ -1168,9 +1168,9 @@ __ebuild_main() {
 		if [[ ${PORTAGE_DEBUG} != 1 || $- == *x* ]]; then
 			__dyn_${1}
 		else
-			set -x
+			set -o xtrace
 			__dyn_${1}
-			set +x
+			set +o xtrace
 		fi
 		export SANDBOX_ON="0"
 		;;
@@ -1182,9 +1182,9 @@ __ebuild_main() {
 		if [[ ${PORTAGE_DEBUG} != 1 || $- == *x* ]]; then
 			__dyn_${1}
 		else
-			set -x
+			set -o xtrace
 			__dyn_${1}
-			set +x
+			set +o xtrace
 		fi
 
 		# The ebuild is sourced by the time pkg_setup has run, so PATCHES

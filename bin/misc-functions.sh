@@ -733,7 +733,7 @@ eqatag() {
 if [[ -n "${MISC_FUNCTIONS_ARGS}" ]]; then
 	__source_all_bashrcs
 
-	[[ "${PORTAGE_DEBUG}" == "1" ]] && set -x
+	[[ "${PORTAGE_DEBUG}" == "1" ]] && set -o xtrace
 
 	for x in ${MISC_FUNCTIONS_ARGS}; do
 		${x}

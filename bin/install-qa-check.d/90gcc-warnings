@@ -12,7 +12,7 @@ gcc_warn_check() {
 	# In debug mode, this variable definition and corresponding grep calls
 	# will produce false positives if they're shown in the trace.
 	reset_xtrace=$(shopt -o -p xtrace)
-	shopt -o -u xtrace
+	set +o xtrace
 
 	patterns=(
 		# only will and does, no might :)
