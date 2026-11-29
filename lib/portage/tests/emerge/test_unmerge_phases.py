@@ -15,11 +15,17 @@ ECLASS = (
     'marker_pkg_postrm() { echo "${MARKER}" > "${EROOT}/marker" || die; }',
 )
 
+# Installs one file and fails the given phase while ${EROOT}/fail exists.
+FAILING_PHASE = """S="${WORKDIR}"
+src_install() { mkdir -p "${ED}/usr/share/${PN}" && touch "${ED}/usr/share/${PN}/file" || die; }
+pkg_%s() { [[ ! -e ${EROOT}/fail ]] || die; }
+"""
+
 
 class UnmergePhasesTestCase(TestCase):
     """
-    A postrm that runs without a prerm before it must still see the
-    package's saved environment.
+    How the package phases around a merge or an unmerge run, and what a
+    failure in one of them leaves behind.
     """
 
     def setUp(self):
@@ -29,6 +35,7 @@ class UnmergePhasesTestCase(TestCase):
                 "MISC_CONTENT": 'inherit marker\n\nS="${WORKDIR}"\nMARKER=real',
             },
             "dev-libs/B-1": {"EAPI": "8", "MISC_CONTENT": 'S="${WORKDIR}"'},
+            "dev-libs/E-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postinst"},
         }
         self.playground = ResolverPlayground(
             ebuilds=ebuilds,
@@ -70,7 +77,7 @@ class UnmergePhasesTestCase(TestCase):
     def tearDown(self):
         self.playground.cleanup()
 
-    def emerge(self, *args):
+    def emerge(self, *args, success=True):
         proc = subprocess.run(
             (
                 portage._python_interpreter,
@@ -85,8 +92,25 @@ class UnmergePhasesTestCase(TestCase):
             encoding="utf-8",
             errors="replace",
         )
-        self.assertEqual(proc.returncode, os.EX_OK, proc.stdout)
+        self.assertEqual(proc.returncode == os.EX_OK, success, proc.stdout)
         return proc.stdout
+
+    def installed(self, pn):
+        """Return whether the package's vdb entry and its file both exist."""
+        vdb = os.path.exists(
+            os.path.join(self.eroot, "var", "db", "pkg", "dev-libs", f"{pn}-1")
+        )
+        file = os.path.exists(os.path.join(self.eroot, "usr", "share", pn, "file"))
+        self.assertEqual(vdb, file, f"vdb entry and files of {pn} disagree")
+        return vdb
+
+    def test_postinst_failure_reported(self):
+        # The package stays merged, and emerge reports the failure without
+        # treating it as a failed install.
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        out = self.emerge("--oneshot", "dev-libs/E", success=False)
+        self.assertIn("Failed to execute postinst for dev-libs/E-1", out)
+        self.assertTrue(self.installed("E"))
 
     def marker(self):
         with open(os.path.join(self.eroot, "marker")) as f:

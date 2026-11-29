@@ -285,17 +285,16 @@ class MergeProcess(ForkProcess):
             )
         return rval
 
-    def _proc_join_done(self, proc, future):
+    def _async_waitpid_cb(self, future):
         """
-        Extend _proc_join_done to react to RETURNCODE_POSTINST_FAILURE.
+        Extend _async_waitpid_cb to react to RETURNCODE_POSTINST_FAILURE.
         """
-        if (
-            not future.cancelled()
-            and proc.exitcode == portage.const.RETURNCODE_POSTINST_FAILURE
-        ):
+        if future.result() == portage.const.RETURNCODE_POSTINST_FAILURE:
             self.postinst_failure = True
             self.returncode = os.EX_OK
-        super()._proc_join_done(proc, future)
+            self._async_wait()
+        else:
+            super()._async_waitpid_cb(future)
 
     def _unregister(self):
         """
