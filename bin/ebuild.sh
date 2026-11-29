@@ -714,35 +714,46 @@ if [[ ${EBUILD_PHASE} != clean?(rm) ]]; then
 			[[ -e ${PORTAGE_BUILDDIR}/.ebuild_changed ]] && rm "${PORTAGE_BUILDDIR}/.ebuild_changed"
 		fi
 
-		# alphabetically ordered by ${EBUILD_PHASE} value
+		# Ordered by name, disregarding the pkg_ and src_ prefixes, just
+		# as DEFINED_PHASES is. The indices are written out so that the
+		# phases removed below can be identified at a glance.
+		___valid_phases=(
+			[0]=src_compile
+			[1]=pkg_config
+			[2]=src_configure
+			[3]=pkg_info
+			[4]=src_install
+			[5]=pkg_nofetch
+			[6]=pkg_postinst
+			[7]=pkg_postrm
+			[8]=pkg_preinst
+			[9]=src_prepare
+			[10]=pkg_prerm
+			[11]=pkg_pretend
+			[12]=pkg_setup
+			[13]=src_test
+			[14]=src_unpack
+		)
 		case ${EAPI} in
 			0|1)
-				_valid_phases="src_compile pkg_config pkg_info src_install
-					pkg_nofetch pkg_postinst pkg_postrm pkg_preinst pkg_prerm
-					pkg_setup src_test src_unpack"
+				unset -v '___valid_phases['{2,9,11}']'
 				;;
 			2|3)
-				_valid_phases="src_compile pkg_config src_configure pkg_info
-					src_install pkg_nofetch pkg_postinst pkg_postrm pkg_preinst
-					src_prepare pkg_prerm pkg_setup src_test src_unpack"
-				;;
-			*)
-				_valid_phases="src_compile pkg_config src_configure pkg_info
-					src_install pkg_nofetch pkg_postinst pkg_postrm pkg_preinst
-					src_prepare pkg_prerm pkg_pretend pkg_setup src_test src_unpack"
-				;;
+				unset -v '___valid_phases[11]'
 		esac
 
 		DEFINED_PHASES=
-		for _f in ${_valid_phases} ; do
-			if declare -F ${_f} >/dev/null ; then
-				_f=${_f#pkg_}
-				DEFINED_PHASES+=" ${_f#src_}"
+		for ___phase in "${___valid_phases[@]}"; do
+			if declare -F "${___phase}" >/dev/null; then
+				DEFINED_PHASES+=" ${___phase#???_}"
 			fi
 		done
-		[[ -n ${DEFINED_PHASES} ]] || DEFINED_PHASES=-
 
-		unset -v _f _valid_phases
+		# A <hyphen-minus> denotes that no phases are defined, whereas
+		# the null string would denote that the phases are not known.
+		if [[ ! ${DEFINED_PHASES} ]]; then
+			DEFINED_PHASES=-
+		fi
 
 		if [[ ${EBUILD_PHASE} != depend ]] ; then
 
