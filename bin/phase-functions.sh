@@ -330,6 +330,8 @@ __dyn_unpack() {
 }
 
 __dyn_clean() {
+	local -a paths
+
 	if [[ -z "${PORTAGE_BUILDDIR}" ]]; then
 		echo "Aborting clean phase because PORTAGE_BUILDDIR is unset!"
 		return 1
@@ -347,29 +349,28 @@ __dyn_clean() {
 	cd "${PORTAGE_PYM_PATH}" || \
 		die "PORTAGE_PYM_PATH does not exist: '${PORTAGE_PYM_PATH}'"
 
-	rm -rf "${PORTAGE_BUILDDIR}/image" "${PORTAGE_BUILDDIR}/homedir" \
-		"${PORTAGE_BUILDDIR}/empty"
-	rm -f "${PORTAGE_BUILDDIR}/.installed"
+	# Never specify the distdir directory by expanding DISTDIR, lest the
+	# user's distfiles directory be removed.
+	paths=( "${PORTAGE_BUILDDIR}"/{image,homedir,empty,.installed,distdir} )
 
 	if [[ ${EMERGE_FROM} = binary ]] \
 		|| ! contains_word keeptemp "${FEATURES}" \
 		&& ! contains_word keepwork "${FEATURES}"
 	then
-		rm -rf "${T}"
+		paths+=( "${T}" )
 	fi
 
 	if [[ ${EMERGE_FROM} = binary ]] || ! contains_word keepwork "${FEATURES}"; then
-		rm -f "${PORTAGE_BUILDDIR}"/.{ebuild_changed,logid,pretended,setuped,unpacked,prepared} \
-			"${PORTAGE_BUILDDIR}"/.{configured,compiled,tested,packaged,instprepped} \
-			"${PORTAGE_BUILDDIR}"/.die_hooks \
-			"${PORTAGE_BUILDDIR}"/.exit_status \
-			"${PORTAGE_BUILDDIR}"/.src_patches
-
-		rm -rf "${PORTAGE_BUILDDIR}/build-info" \
-			"${PORTAGE_BUILDDIR}/.ipc"
-		rm -rf "${WORKDIR}"
-		rm -f "${PORTAGE_BUILDDIR}/files"
+		paths+=(
+			"${PORTAGE_BUILDDIR}"/.{ebuild_changed,logid,pretended,setuped,unpacked,prepared}
+			"${PORTAGE_BUILDDIR}"/.{configured,compiled,tested,packaged,instprepped}
+			"${PORTAGE_BUILDDIR}"/.{die_hooks,exit_status,src_patches}
+			"${PORTAGE_BUILDDIR}"/{build-info,.ipc,files}
+			"${WORKDIR}"
+		)
 	fi
+
+	printf '%s\0' "${paths[@]}" | xargs -0 rm -rf --
 
 	if [[ -f "${PORTAGE_BUILDDIR}/.unpacked" ]]; then
 		printf '%s\0' "${PORTAGE_BUILDDIR}" \
@@ -377,10 +378,6 @@ __dyn_clean() {
 		| while read -rd ''; do [[ ${REPLY} != "${WORKDIR}" ]] && printf '%s\0' "${REPLY}"; done \
 		| find0 -depth -type d -empty -delete
 	fi
-
-	# Do not bind this to doebuild defined DISTDIR; don't trust doebuild, and if mistakes are made it'll
-	# result in it wiping the users distfiles directory (bad).
-	rm -rf "${PORTAGE_BUILDDIR}/distdir"
 
 	printf '%s\0' "${PORTAGE_BUILDDIR}" \
 	| find0 -maxdepth 0 -type d -empty -exec rmdir -- {} \;
