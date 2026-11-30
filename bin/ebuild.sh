@@ -261,7 +261,6 @@ inherit() {
 			potential_location="${repo_location}/eclass/${ECLASS}.eclass"
 			if [[ -f ${potential_location} ]]; then
 				location="${potential_location}"
-				debug-print "  eclass exists: ${location}"
 				break
 			fi
 		done
