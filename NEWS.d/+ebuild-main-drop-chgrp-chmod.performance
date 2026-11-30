@@ -1,0 +1,2 @@
+phase-functions.sh: The __ebuild_main() function no longer executes chgrp(1)
+and chmod(1) each time that it saves the environment.
