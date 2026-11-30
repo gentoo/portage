@@ -380,7 +380,7 @@ __dyn_clean() {
 	fi
 
 	printf '%s\0' "${PORTAGE_BUILDDIR}" \
-	| find0 -maxdepth 0 -type d -empty -exec rmdir -- {} \;
+	| find0 -maxdepth 0 -type d -empty -delete
 }
 
 __abort_handler() {
