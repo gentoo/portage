@@ -338,7 +338,7 @@ sel_file() {
 				line=$(head -n1 "${fullfile}")
 				printf '%*i%s %s' ${numwidth} ${file} "${PAR}" "${line}"
 				if [[ ${mode} == 0 ]] ; then
-					local numupdates=$(( $(wc -l <"${fullfile}") - 1 ))
+					local numupdates=$(( ${ wc -l <"${fullfile}"; } - 1 ))
 					echo " (${numupdates})"
 				else
 					echo
@@ -421,7 +421,7 @@ do_file() {
 	local ofile=$(head -n1 "${fullfile}")
 
 	# Walk through all the pending updates for this one file.
-	linecnt=$(wc -l <"${fullfile}")
+	linecnt=${ wc -l <"${fullfile}"; }
 	while (( linecnt > 1 )) ; do
 		if (( linecnt == 2 )) ; then
 			# Only one update ... keeps things simple.

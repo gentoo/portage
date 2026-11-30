@@ -9,7 +9,7 @@ bashcomp_check() {
 		instcompdir=${ED}/usr/share/bash-completion/completions
 	elif [[ -d ${ED}/usr/share/bash-completion ]]; then
 		# Only query pkg-config when it matters, since it is slow.
-		syscompdir=$(pkg-config --variable=completionsdir bash-completion 2>/dev/null)
+		syscompdir=${ pkg-config --variable=completionsdir bash-completion 2>/dev/null; }
 		: ${syscompdir:=${EPREFIX}/usr/share/bash-completion/completions}
 
 		if [[ ${syscompdir} != ${EPREFIX}/usr/share/bash-completion ]]; then

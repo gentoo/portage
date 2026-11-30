@@ -406,7 +406,7 @@ __get_columns() {
 	else
 		set -o noglob
 		# shellcheck disable=2046
-		set -- $(stty size <&2 2>/dev/null)
+		set -- ${ stty size <&2 2>/dev/null; }
 		if __is_uint "$2" && (( $2 > 0 )); then
 			REPLY=$2
 		else

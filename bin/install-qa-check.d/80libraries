@@ -159,7 +159,7 @@ lib_check() {
 	[[ ${abort} == "yes" ]] && die "add those ldscripts"
 
 	# Make sure people don't store libtool files or static libs in /lib
-	f=$(ls "${ED%/}"/lib*/*.{a,la} 2>/dev/null)
+	f=${ ls "${ED%/}"/lib*/*.{a,la} 2>/dev/null; }
 	if [[ -n ${f} ]] ; then
 		__vecho -ne '\n'
 		eqawarn "QA Notice: Excessive files found in the / partition"

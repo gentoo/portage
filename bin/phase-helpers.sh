@@ -563,7 +563,7 @@ econf() {
 
 		local conf_args=()
 		if ___eapi_econf_disables_dep_tracking || ___eapi_econf_disables_silent_rules || ___eapi_econf_sets_docdirs || ___eapi_econf_sets_sysroot; then
-			local conf_help=$("${ECONF_SOURCE}/configure" --help 2>/dev/null)
+			local conf_help=${ "${ECONF_SOURCE}/configure" --help 2>/dev/null; }
 
 			if ___eapi_econf_sets_datarootdir; then
 				if [[ ${conf_help} == *--datarootdir* ]]; then
@@ -1039,7 +1039,7 @@ if ___eapi_has_eapply; then
 		# -g0 to guarantee no VCS interaction
 		# --no-backup-if-mismatch not to pollute the sources
 		set -- -p1 -f -g0 --no-backup-if-mismatch "$@"
-		if output=$(LC_ALL= LC_MESSAGES=C patch "$@" < "${patch}" 2>&1); then
+		if output=${ LC_ALL= LC_MESSAGES=C patch "$@" < "${patch}" 2>&1; }; then
 			# The patch was successfully applied. Maintain silence
 			# unless applied with fuzz.
 			if [[ ${output} == *[0-9]' with fuzz '[0-9]* ]]; then

@@ -15,12 +15,12 @@ for path in ${PATH}; do
 	[[ ${path}/${scriptname} -ef ${scriptpath} ]] && continue
 
 	IFS=$' \t\n'
-	output=$("${path}/${scriptname}" "$@" 2>&1)
+	output=${ "${path}/${scriptname}" "$@" 2>&1; }
 	if [[ $? -ne 0 ]] ; then
 		# Avoid an extreme performance problem when the
 		# output is very long (bug #470992).
-		if [[ $(wc -l <<< "${output}") -gt 100 ]]; then
-			output=$(head -n100 <<< "${output}")
+		if [[ ${ wc -l <<< "${output}"; } -gt 100 ]]; then
+			output=${ head -n100 <<< "${output}"; }
 			output="${output}\n ... (further messages truncated)"
 		fi
 
