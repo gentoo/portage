@@ -1,0 +1,2 @@
+isolated-functions.sh: The debug-print() function no longer executes chgrp(1)
+and chmod(1) each time that it is called.

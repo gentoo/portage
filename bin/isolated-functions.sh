@@ -645,34 +645,27 @@ __eqatag() {
 	) >> "${T}"/qa.log
 }
 
-# debug-print() gets called from many places with verbose status information useful
-# for tracking down problems. The output is in ${T}/eclass-debug.log.
-# You can set ECLASS_DEBUG_OUTPUT to redirect the output somewhere else as well.
-# The special "on" setting echoes the information, mixing it with the rest of the
-# emerge output.
-# You can override the setting by exporting a new one from the console, or you can
-# set a new default in make.*. Here the default is "" or unset.
-#
-# (TODO: in the future, might use e* from /lib/gentoo/functions.sh?)
+# Appends each parameter as a distinct line to the ${T}/eclass-debug.log file.
+# If ECLASS_DEBUG_OUTPUT is set to "on", each line is also printed to standard
+# error, prefixed with "debug: ". If it is set to any other non-null value, the
+# prefixed lines are instead appended to the file that it names. Nothing is
+# logged if no parameters are given, if T is unset or null, or during the
+# depend and help phases.
 debug-print() {
-	# If ${T} isn't defined, we're in dep calculation mode and
-	# shouldn't do anything
-	[[ ${EBUILD_PHASE} = depend || ! -d ${T} || ${#} -eq 0 ]] && return 0
+	if [[ ${#} -eq 0 || ! ${T} || ${EBUILD_PHASE} == @(depend|help) ]]; then
+		return
+	fi
 
 	if [[ ${ECLASS_DEBUG_OUTPUT} == on ]]; then
 		printf 'debug: %s\n' "${@}" >&2
-	elif [[ -n ${ECLASS_DEBUG_OUTPUT} ]]; then
+	elif [[ ${ECLASS_DEBUG_OUTPUT} ]]; then
 		printf 'debug: %s\n' "${@}" >> "${ECLASS_DEBUG_OUTPUT}"
 	fi
 
-	if [[ -w ${T} ]] ; then
-		# Default target
-		printf '%s\n' "${@}" >> "${T}/eclass-debug.log"
-
-		# Let the portage user own/write to this file
-		chgrp "${PORTAGE_GRPNAME:-portage}" "${T}/eclass-debug.log"
-		chmod g+w "${T}/eclass-debug.log"
-	fi
+	# No attempt is made to render the log writable by PORTAGE_USERNAME.
+	# Should it be created by root while FEATURES=userpriv is in effect,
+	# portage changes its ownership once the phase has concluded.
+	printf '%s\n' "${@}" >> "${T}/eclass-debug.log"
 }
 
 # The following 2 functions are debug-print() wrappers
