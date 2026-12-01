@@ -1,0 +1,1 @@
+gpkg-helper.py: Fix building a binpkg with a non-empty SYSROOT under EAPI 9+.
