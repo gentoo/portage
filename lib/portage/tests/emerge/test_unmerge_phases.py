@@ -35,6 +35,9 @@ class UnmergePhasesTestCase(TestCase):
                 "MISC_CONTENT": 'inherit marker\n\nS="${WORKDIR}"\nMARKER=real',
             },
             "dev-libs/B-1": {"EAPI": "8", "MISC_CONTENT": 'S="${WORKDIR}"'},
+            "dev-libs/C-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "prerm"},
+            "dev-libs/C-2": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "prerm"},
+            "dev-libs/D-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postrm"},
             "dev-libs/E-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postinst"},
         }
         self.playground = ResolverPlayground(
@@ -103,6 +106,37 @@ class UnmergePhasesTestCase(TestCase):
         file = os.path.exists(os.path.join(self.eroot, "usr", "share", pn, "file"))
         self.assertEqual(vdb, file, f"vdb entry and files of {pn} disagree")
         return vdb
+
+    def unmerge_log(self, pf):
+        """Return the log path that a failed removal phase points at."""
+        return os.path.join(
+            self.tmpdir, "._unmerge_", "dev-libs", pf, "temp", "build.log"
+        )
+
+    def test_prerm_failure_keeps_package(self):
+        self.emerge("--oneshot", "=dev-libs/C-1")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        self.emerge("-C", "dev-libs/C", success=False)
+        self.assertTrue(self.installed("C"))
+        self.assertTrue(os.path.exists(self.unmerge_log("C-1")))
+        os.unlink(os.path.join(self.eroot, "fail"))
+        self.emerge("-C", "dev-libs/C")
+        self.assertFalse(self.installed("C"))
+
+    def test_prerm_failure_replacement(self):
+        # The new instance is already merged when the old one's prerm runs,
+        # so the replacement goes on.
+        self.emerge("--oneshot", "=dev-libs/C-1")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        self.emerge("--oneshot", "=dev-libs/C-2")
+        vdb = os.path.join(self.eroot, "var", "db", "pkg", "dev-libs")
+        self.assertEqual(os.listdir(vdb), ["C-2"])
+
+    def test_postrm_failure_removes_package(self):
+        self.emerge("--oneshot", "dev-libs/D")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        self.emerge("-C", "dev-libs/D")
+        self.assertFalse(self.installed("D"))
 
     def test_postinst_failure_reported(self):
         # The package stays merged, and emerge reports the failure without
