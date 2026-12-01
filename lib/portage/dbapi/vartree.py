@@ -2479,8 +2479,10 @@ class dblink:
         @type preserve_paths: set
         @rtype: Integer
         @return:
-        1. os.EX_OK if everything went well.
-        2. return code of the failed phase (for prerm, postrm, cleanrm)
+        1. os.EX_OK if the package was removed, even if pkg_postrm failed.
+        2. a nonzero status if nothing was removed because the security
+           check, the pre-unmerge backup or pkg_prerm failed. A replacement
+           (preserve_paths given) goes on past a failed pkg_prerm.
         """
         from portage.package.ebuild.doebuild import (
             doebuild_environment,
@@ -2516,6 +2518,7 @@ class dblink:
         # When others_in_slot is not None, the backup has already been
         # handled by the caller.
         caller_handles_backup = others_in_slot is not None
+        unmerge_with_replacement = preserve_paths is not None
 
         # When others_in_slot is supplied, the security check has already been
         # done for this slot, so it shouldn't be repeated until the next
@@ -2611,10 +2614,6 @@ class dblink:
                     )
                     return retval
 
-            self._prune_plib_registry(
-                unmerge=True, needed=needed, preserve_paths=preserve_paths
-            )
-
             # Log the error after PORTAGE_LOG_FILE is initialized
             # by prepare_build_dirs above.
             if eapi_unsupported:
@@ -2636,7 +2635,6 @@ class dblink:
                 phase.start()
                 retval = phase.wait()
 
-                # XXX: Decide how to handle failures here.
                 if retval != os.EX_OK:
                     failures += 1
                     showMessage(
@@ -2644,6 +2642,12 @@ class dblink:
                         level=logging.ERROR,
                         noiselevel=-1,
                     )
+                    # Nothing has been removed yet, so stop and leave the
+                    # package installed. A replacement must go on: the new
+                    # instance is already merged, and treewalk() drops this
+                    # one from the vdb whatever we return.
+                    if not unmerge_with_replacement:
+                        return retval
             elif "postrm" in run_phases:
                 # Under FEATURES=keeptemp, ${T} may hold an environment from
                 # an earlier run, which postrm would use instead of extracting
@@ -2652,6 +2656,12 @@ class dblink:
                     os.unlink(os.path.join(self.settings["T"], "environment"))
                 except FileNotFoundError:
                     pass
+
+            # After prerm, since this moves preserved libraries out of
+            # CONTENTS, which a failed prerm must leave intact.
+            self._prune_plib_registry(
+                unmerge=True, needed=needed, preserve_paths=preserve_paths
+            )
 
             # Members of an _fs_lock_group remove files concurrently.
             self.vartree.dbapi._fs_lock(exclude_group=False)
@@ -2672,7 +2682,8 @@ class dblink:
                 phase.start()
                 retval = phase.wait()
 
-                # XXX: Decide how to handle failures here.
+                # The files are gone by now, so report the failure but
+                # still let the caller drop the package from the vdb.
                 if retval != os.EX_OK:
                     failures += 1
                     showMessage(
@@ -2795,7 +2806,6 @@ class dblink:
             )
             self._send_mtimes(ldpath_mtimes)
 
-        unmerge_with_replacement = preserve_paths is not None
         if not unmerge_with_replacement:
             # When there's a replacement package which calls us via treewalk,
             # treewalk will automatically call _prune_plib_registry for us.
