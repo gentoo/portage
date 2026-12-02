@@ -533,7 +533,7 @@ class binarytree:
         self._populating = False
         self._all_directory = os.path.isdir(os.path.join(self.pkgdir, "All"))
         self._pkgindex_version = 0
-        self._pkgindex_hashes = ["MD5", "SHA1"]
+        self._pkgindex_hashes = ["MD5", "SHA1", "BLAKE2B", "SHA512"]
         self._pkgindex_file = os.path.join(self.pkgdir, "Packages")
         self._pkgindex_keys = self.dbapi._aux_cache_keys.copy()
         self._pkgindex_keys.update(["CPV", "SIZE"])
@@ -1905,7 +1905,7 @@ class binarytree:
         from portage.versions import _pkg_str, catsplit
 
         """Add a freshly built package to the database.  This updates
-        $PKGDIR/Packages with the new package metadata (including MD5).
+        $PKGDIR/Packages with the new package metadata (including checksums).
         @param cpv: The cpv of the new package to inject
         @type cpv: string
         @param current_pkg_path: File path of the package to inject,

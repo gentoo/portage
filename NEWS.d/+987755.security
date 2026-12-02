@@ -1,0 +1,4 @@
+bintree: Additionally use BLAKE2B and SHA512 in Packages index
+
+MD5 and SHA1 are retained to aid transition but will be dropped at a later
+time.

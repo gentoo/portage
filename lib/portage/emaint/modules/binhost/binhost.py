@@ -25,7 +25,7 @@ class BinhostHandler:
         self._pkgindex = self._bintree._load_pkgindex()
 
     def _need_update(self, cpv, data):
-        if "MD5" not in data:
+        if "SHA512" not in data:
             return True
 
         size = data.get("SIZE")
