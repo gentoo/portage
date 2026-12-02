@@ -53,6 +53,17 @@ class MergeWaitReadyTestCase(TestCase):
             scheduler([False], merges=[object()], scheduled=[False])._merge_wait_ready()
         )
 
+    def testSystemMergeHoldsJobs(self):
+        self.assertFalse(scheduler([False], jobs=3)._system_merge_holds_jobs())
+        self.assertTrue(scheduler([], scheduled=[True])._system_merge_holds_jobs())
+        # A system package waits for the running binary package jobs,
+        # so don't start more.
+        self.assertTrue(scheduler([False, True], jobs=3)._system_merge_holds_jobs())
+        # While a source build runs, keep starting jobs as before.
+        self.assertFalse(
+            scheduler([True], jobs=3, source_jobs=1)._system_merge_holds_jobs()
+        )
+
     def testFlush(self):
         self.assertTrue(
             scheduler([False], jobs=2, source_jobs=2, flush=True)._merge_wait_ready()

@@ -2306,6 +2306,23 @@ class Scheduler(PollScheduler):
             return not self._jobs and not self._task_queues.merge
         return not self._source_jobs
 
+    def _system_merge_holds_jobs(self):
+        """
+        Return True if no job may start because of a system package in
+        merge-wait.
+
+        A system package merges only once no other job is running. While
+        one is waiting for that, starting more jobs only puts it off, and
+        with it every package that depends on it, so let the running jobs
+        drain instead. That is left to binary package jobs, which are
+        short: while a source build runs, more jobs start as before.
+        """
+        if any(task.is_system_pkg for task in self._merge_wait_scheduled):
+            return True
+        return not self._source_jobs and any(
+            task.is_system_pkg for task in self._merge_wait_queue
+        )
+
     def _schedule_tasks(self):
         if self._terminated.is_set():
             self._merge_wait_queue.clear()
@@ -2537,7 +2554,7 @@ class Scheduler(PollScheduler):
 
             if (
                 self._choose_pkg_return_early
-                or any(task.is_system_pkg for task in self._merge_wait_scheduled)
+                or self._system_merge_holds_jobs()
                 or (self._jobs and self._unsatisfied_system_deps)
                 or not self._can_add_job()
                 or self._job_delay()
