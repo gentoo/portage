@@ -1954,6 +1954,7 @@ class dblink:
         self._protect_obj = None
         self._pipe = pipe
         self._postinst_failure = False
+        self._replaced_unmerge_failure = False
 
         # When necessary, this attribute is modified for
         # compliance with RESTRICT=preserve-libs.
@@ -2448,10 +2449,13 @@ class dblink:
         @type preserve_paths: set
         @rtype: Integer
         @return:
-        1. os.EX_OK if the package was removed, even if pkg_postrm failed.
-        2. a nonzero status if nothing was removed because the security
-           check, the pre-unmerge backup or pkg_prerm failed. A replacement
-           (preserve_paths given) goes on past a failed pkg_prerm.
+        1. os.EX_OK if the package was removed. A failed pkg_postrm is
+           only logged, unless this is a replacement.
+        2. 1 for a replacement (preserve_paths given) in which pkg_prerm or
+           pkg_postrm failed, or could not run because the installed EAPI
+           is unsupported. The files are removed regardless.
+        3. otherwise the nonzero status of the security check, the
+           pre-unmerge backup or pkg_prerm, with nothing removed.
         """
         from portage.package.ebuild.doebuild import (
             doebuild_environment,
@@ -2779,6 +2783,8 @@ class dblink:
             # is intended to be used _prior_ to unmerge, not after.
             self._prune_plib_registry()
 
+        if failures and unmerge_with_replacement:
+            return 1
         return os.EX_OK
 
     def _display_merge(self, msg, level=0, noiselevel=0):
@@ -5122,10 +5128,12 @@ class dblink:
                 emerge_log(f" >>> unmerge success: {dblnk.mycpv}")
             else:
                 emerge_log(f" !!! unmerge FAILURE: {dblnk.mycpv}")
+                self._replaced_unmerge_failure = True
 
+            # Drop the old entry even if a removal phase failed: this
+            # instance is merged already and owns the slot now.
             self.lockdb()
             try:
-                # TODO: Check status and abort if necessary.
                 dblnk.delete()
             finally:
                 self.unlockdb()
@@ -6134,8 +6142,13 @@ class dblink:
             if not parallel_install:
                 self.unlockdb()
 
-        if retval == os.EX_OK and self._postinst_failure:
-            retval = portage.const.RETURNCODE_POSTINST_FAILURE
+        if retval == os.EX_OK:
+            if self._postinst_failure and self._replaced_unmerge_failure:
+                retval = portage.const.RETURNCODE_POSTINST_AND_REPLACED_UNMERGE_FAILURE
+            elif self._postinst_failure:
+                retval = portage.const.RETURNCODE_POSTINST_FAILURE
+            elif self._replaced_unmerge_failure:
+                retval = portage.const.RETURNCODE_REPLACED_UNMERGE_FAILURE
 
         return retval
 

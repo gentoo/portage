@@ -21,6 +21,7 @@ class EbuildMerge(CompositeTask):
         "pkg_path",
         "postinst_failure",
         "pretend",
+        "replaced_unmerge_failure",
         "settings",
         "tree",
         "world_atom",
@@ -64,6 +65,7 @@ class EbuildMerge(CompositeTask):
             return
 
         self.postinst_failure = merge_task.postinst_failure
+        self.replaced_unmerge_failure = merge_task.replaced_unmerge_failure
         pkg = self.pkg
         self.world_atom(pkg)
         pkg_count = self.pkg_count

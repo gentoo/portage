@@ -40,7 +40,10 @@ class UnmergePhasesTestCase(TestCase):
             "dev-libs/C-1": {"EAPI": "8", "MISC_CONTENT": PRERM_FAILS},
             "dev-libs/C-2": {"EAPI": "8", "MISC_CONTENT": PRERM_FAILS},
             "dev-libs/D-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postrm"},
+            "dev-libs/D-2": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postrm"},
             "dev-libs/E-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postinst"},
+            "dev-libs/F-1": {"EAPI": "8", "MISC_CONTENT": PRERM_FAILS},
+            "dev-libs/F-2": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postinst"},
         }
         self.playground = ResolverPlayground(
             ebuilds=ebuilds,
@@ -127,10 +130,12 @@ class UnmergePhasesTestCase(TestCase):
 
     def test_prerm_failure_replacement(self):
         # The new instance is already merged when the old one's prerm runs,
-        # so the replacement goes on.
+        # so the replacement goes on, but emerge reports the failure.
         self.emerge("--oneshot", "=dev-libs/C-1")
         open(os.path.join(self.eroot, "fail"), "w").close()
-        self.emerge("--oneshot", "=dev-libs/C-2")
+        out = self.emerge("--oneshot", "=dev-libs/C-2", success=False)
+        self.assertIn("Failed to unmerge dev-libs/C-1", out)
+        self.assertNotIn("Failed dev-libs/C-2", out)
         vdb = os.path.join(self.eroot, "var", "db", "pkg", "dev-libs")
         self.assertEqual(os.listdir(vdb), ["C-2"])
         self.assertTrue(os.path.exists(self.unmerge_log("C-1")))
@@ -140,6 +145,23 @@ class UnmergePhasesTestCase(TestCase):
         open(os.path.join(self.eroot, "fail"), "w").close()
         self.emerge("-C", "dev-libs/D")
         self.assertFalse(self.installed("D"))
+
+    def test_postrm_failure_replacement(self):
+        self.emerge("--oneshot", "=dev-libs/D-1")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        out = self.emerge("--oneshot", "=dev-libs/D-2", success=False)
+        self.assertIn("Failed to unmerge dev-libs/D-1", out)
+        vdb = os.path.join(self.eroot, "var", "db", "pkg", "dev-libs")
+        self.assertEqual(os.listdir(vdb), ["D-2"])
+
+    def test_postinst_and_replaced_unmerge_failure(self):
+        self.emerge("--oneshot", "=dev-libs/F-1")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        out = self.emerge("--oneshot", "=dev-libs/F-2", success=False)
+        self.assertIn("Failed to execute postinst for dev-libs/F-2", out)
+        self.assertIn("Failed to unmerge dev-libs/F-1", out)
+        vdb = os.path.join(self.eroot, "var", "db", "pkg", "dev-libs")
+        self.assertEqual(os.listdir(vdb), ["F-2"])
 
     def test_postinst_failure_reported(self):
         # The package stays merged, and emerge reports the failure without
