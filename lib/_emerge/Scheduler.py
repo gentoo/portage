@@ -127,7 +127,14 @@ class Scheduler(PollScheduler):
             emergelog(self.xterm_titles, *pargs, **kwargs)
 
     class _failed_pkg(SlotObject):
-        __slots__ = ("build_dir", "build_log", "pkg", "postinst_failure", "returncode")
+        __slots__ = (
+            "build_dir",
+            "build_log",
+            "pkg",
+            "postinst_failure",
+            "replaced_unmerge_failure",
+            "returncode",
+        )
 
     class _pretend_result(SlotObject):
         __slots__ = (
@@ -1675,6 +1682,8 @@ class Scheduler(PollScheduler):
                 msg = f" {failed_pkg.pkg}"
                 if failed_pkg.postinst_failure:
                     msg += " (postinst failed)"
+                elif failed_pkg.replaced_unmerge_failure:
+                    msg += " (unmerge failed)"
                 log_path = self._locate_failure_log(failed_pkg)
                 if log_path is not None:
                     msg += ", Log file:"
@@ -1829,6 +1838,16 @@ class Scheduler(PollScheduler):
             self._failed_pkg_msg(
                 self._failed_pkgs_all[-1], "execute postinst for", "for"
             )
+        if merge.replaced_unmerge_failure:
+            # The removal phase that failed logged its own build log path.
+            self._failed_pkgs_all.append(
+                self._failed_pkg(
+                    pkg=merge.merge.pkg_to_replace or pkg,
+                    replaced_unmerge_failure=True,
+                    returncode=merge.returncode,
+                )
+            )
+            self._failed_pkg_msg(self._failed_pkgs_all[-1], "unmerge", "from")
 
         self._task_complete(pkg)
         pkg_to_replace = merge.merge.pkg_to_replace
