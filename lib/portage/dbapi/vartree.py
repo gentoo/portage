@@ -2744,7 +2744,8 @@ class dblink:
 
                 self._elog_process(phasefilter=("prerm", "postrm"))
 
-                if retval == os.EX_OK:
+                # Keep the log of a failed prerm even when postrm succeeded.
+                if retval == os.EX_OK and not failures:
                     try:
                         doebuild_environment(
                             myebuildpath,

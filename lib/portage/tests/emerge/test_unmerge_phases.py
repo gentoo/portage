@@ -20,6 +20,8 @@ FAILING_PHASE = """S="${WORKDIR}"
 src_install() { mkdir -p "${ED}/usr/share/${PN}" && touch "${ED}/usr/share/${PN}/file" || die; }
 pkg_%s() { [[ ! -e ${EROOT}/fail ]] || die; }
 """
+# A postrm that succeeds after the failed prerm.
+PRERM_FAILS = FAILING_PHASE % "prerm" + "pkg_postrm() { :; }\n"
 
 
 class UnmergePhasesTestCase(TestCase):
@@ -35,8 +37,8 @@ class UnmergePhasesTestCase(TestCase):
                 "MISC_CONTENT": 'inherit marker\n\nS="${WORKDIR}"\nMARKER=real',
             },
             "dev-libs/B-1": {"EAPI": "8", "MISC_CONTENT": 'S="${WORKDIR}"'},
-            "dev-libs/C-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "prerm"},
-            "dev-libs/C-2": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "prerm"},
+            "dev-libs/C-1": {"EAPI": "8", "MISC_CONTENT": PRERM_FAILS},
+            "dev-libs/C-2": {"EAPI": "8", "MISC_CONTENT": PRERM_FAILS},
             "dev-libs/D-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postrm"},
             "dev-libs/E-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postinst"},
         }
@@ -131,6 +133,7 @@ class UnmergePhasesTestCase(TestCase):
         self.emerge("--oneshot", "=dev-libs/C-2")
         vdb = os.path.join(self.eroot, "var", "db", "pkg", "dev-libs")
         self.assertEqual(os.listdir(vdb), ["C-2"])
+        self.assertTrue(os.path.exists(self.unmerge_log("C-1")))
 
     def test_postrm_failure_removes_package(self):
         self.emerge("--oneshot", "dev-libs/D")
