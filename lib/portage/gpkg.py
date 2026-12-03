@@ -378,6 +378,10 @@ class tar_stream_reader:
         if self.proc is not None:
             self.thread.join()
             try:
+                # drain data left unread by tarfile, see #983992 for details
+                while data := self.proc.stdout.read(HASHING_BLOCKSIZE):
+                    if any(data):
+                        raise AssertionError("unexpected non-zero data after tarfile EOF")
                 if self.proc.wait() != os.EX_OK:
                     if not self.killed:
                         writemsg(
