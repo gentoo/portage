@@ -1,0 +1,3 @@
+merge: Restore the ownership of an installed file that is identical to the
+merged one. Since portage-3.0.48, such a file was left in place, so
+reinstalling a package did not correct its ownership.
