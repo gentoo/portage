@@ -4,6 +4,7 @@
 __all__ = ["binarytree", "bindbapi"]
 
 import codecs
+import collections
 import errno
 import io
 import json
@@ -491,6 +492,22 @@ class bindbapi(fakedbapi):
         return filesdict
 
 
+# When every queued async_inject request allows it, wait up to this many
+# times as long as the last commit took, and at most this many seconds,
+# before the next commit. This bounds the share of time spent committing,
+# and with it the number of commits, without adding much delay when
+# commits are cheap.
+_INJECT_LINGER_FACTOR = 4
+_INJECT_LINGER_MAX = 1.0
+
+
+# The parts of an inject call computed before taking the lock.
+_InjectRequest = collections.namedtuple(
+    "_InjectRequest",
+    "cpv current_pkg_path allocated_pkg_path full_path checksums old_cpv",
+)
+
+
 class binarytree:
     "this tree scans for a list of all packages available in PKGDIR"
 
@@ -535,6 +552,14 @@ class binarytree:
         self._pkgindex_version = 0
         self._pkgindex_hashes = ["MD5", "SHA1", "BLAKE2B", "SHA512"]
         self._pkgindex_file = os.path.join(self.pkgdir, "Packages")
+        # Pending async_inject requests, and the task committing them.
+        self._inject_queue = []
+        self._inject_committer = None
+        self._inject_wakeup = None
+        # The index as written by the last commit, and how long that
+        # commit took.
+        self._inject_pkgindex = None
+        self._inject_commit_duration = 0.0
         self._pkgindex_keys = self.dbapi._aux_cache_keys.copy()
         self._pkgindex_keys.update(["CPV", "SIZE"])
         self._pkgindex_aux_keys = [
@@ -1900,10 +1925,6 @@ class binarytree:
                 self.dbapi.cpv_inject(pkg)
 
     def inject(self, cpv, current_pkg_path=None, allocated_pkg_path=None):
-        from portage.locks import lockfile, unlockfile
-        from portage.util import writemsg
-        from portage.versions import _pkg_str, catsplit
-
         """Add a freshly built package to the database.  This updates
         $PKGDIR/Packages with the new package metadata (including checksums).
         @param cpv: The cpv of the new package to inject
@@ -1918,13 +1939,162 @@ class binarytree:
         @rtype: _pkg_str or None
         @return: A _pkg_str instance on success, or None on failure.
         """
-        mycat, mypkg = catsplit(cpv)
-        if not self.populated:
-            self.populate()
-        if current_pkg_path is None:
-            full_path = self.getname(cpv)
-        else:
-            full_path = current_pkg_path
+        from portage.locks import lockfile, unlockfile
+
+        req = self._inject_request(cpv, current_pkg_path, allocated_pkg_path)
+        if req is None:
+            return None
+
+        # Reread the Packages index (in case it's been changed by another
+        # process) and then update it, all while holding a lock.
+        os.makedirs(self.pkgdir, exist_ok=True)
+        pkgindex_lock = lockfile(self._pkgindex_file, wantnewlockfile=1)
+        try:
+            (result,) = self._inject_commit([req])
+        finally:
+            unlockfile(pkgindex_lock)
+
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def async_inject(
+        self,
+        cpv,
+        current_pkg_path=None,
+        allocated_pkg_path=None,
+        read=None,
+        linger=False,
+        loop=None,
+    ):
+        """
+        Asynchronous variant of inject. The package is read and validated
+        before this returns, so messages about an invalid package are
+        written synchronously, as inject would write them. The Packages
+        index is updated later, without blocking on its lock.
+        Requests that arrive while an update is waiting for the lock or
+        in progress are committed together, with one index rewrite.
+
+        @param read: The result of a prior _inject_read call for
+               current_pkg_path, or None to read the package here.
+        @type read: dict
+        @param linger: Allow the commit to wait briefly for more requests,
+               so that a steady stream of them is committed in fewer,
+               larger batches. Pass True only if the caller does not
+               wait for the result before it can submit more requests.
+        @type linger: bool
+        @rtype: asyncio.Future
+        @return: A future whose result is a _pkg_str instance on success,
+               or None if the package is missing or invalid.
+        """
+        loop = asyncio._wrap_loop(loop)
+        result = loop.create_future()
+        req = self._inject_request(cpv, current_pkg_path, allocated_pkg_path, read)
+        if req is None:
+            result.set_result(None)
+            return result
+
+        self._inject_queue.append((req, result, linger))
+        if (
+            not linger
+            and self._inject_wakeup is not None
+            and not self._inject_wakeup.done()
+        ):
+            self._inject_wakeup.set_result(None)
+        if self._inject_committer is None:
+            self._inject_committer = asyncio.ensure_future(
+                self._inject_commit_queue(loop), loop=loop
+            )
+        return result
+
+    async def _inject_commit_queue(self, loop):
+        """
+        Commit queued async_inject requests until the queue is empty.
+
+        The lock is acquired with non-blocking attempts and released
+        before the next await, so it is never held while other tasks
+        run. A synchronous inject call from the same process therefore
+        cannot deadlock against a lock held on our behalf.
+        """
+        from portage.exception import TryAgain
+        from portage.locks import lockfile, unlockfile
+
+        batch = []
+        try:
+            while self._inject_queue:
+                if self._inject_commit_duration and all(
+                    item[2] for item in self._inject_queue
+                ):
+                    # Let more requests join this commit; see
+                    # _INJECT_LINGER_FACTOR. A request that does not allow
+                    # this ends the wait.
+                    self._inject_wakeup = loop.create_future()
+                    try:
+                        await asyncio.wait(
+                            [self._inject_wakeup],
+                            timeout=min(
+                                _INJECT_LINGER_FACTOR * self._inject_commit_duration,
+                                _INJECT_LINGER_MAX,
+                            ),
+                            loop=loop,
+                        )
+                    finally:
+                        self._inject_wakeup = None
+                os.makedirs(self.pkgdir, exist_ok=True)
+                delay = 0.01
+                while True:
+                    try:
+                        pkgindex_lock = lockfile(
+                            self._pkgindex_file,
+                            wantnewlockfile=1,
+                            flags=os.O_NONBLOCK,
+                        )
+                    except TryAgain:
+                        await asyncio.sleep(delay, loop=loop)
+                        delay = min(delay * 2, 0.5)
+                    else:
+                        break
+
+                batch, self._inject_queue = self._inject_queue, []
+                start = time.monotonic()
+                try:
+                    results = self._inject_commit([item[0] for item in batch])
+                except Exception as e:
+                    results = [e] * len(batch)
+                finally:
+                    unlockfile(pkgindex_lock)
+                    self._inject_commit_duration = time.monotonic() - start
+
+                for (_req, future, _linger), result in zip(batch, results):
+                    if future.done():
+                        continue
+                    if isinstance(result, Exception):
+                        future.set_exception(result)
+                    else:
+                        future.set_result(result)
+                batch = []
+        finally:
+            self._inject_committer = None
+            for item in batch + self._inject_queue:
+                future = item[1]
+                if not future.done():
+                    future.cancel()
+            self._inject_queue = []
+
+    def _inject_read(self, cpv, full_path):
+        """
+        Read and validate a binary package that is about to be injected,
+        and compute the checksums for its index entry. This does not use
+        or modify any shared state and does not need the Packages lock,
+        so it may run in a subprocess.
+
+        @rtype: dict or None
+        @return: A dict with "metadata" and "checksums" keys, or None if
+               the package is missing or invalid (a message is written).
+        """
+        from portage.checksum import perform_multiple_checksums
+        from portage.util import writemsg
+
         try:
             s = os.stat(full_path)
         except OSError as e:
@@ -1935,7 +2105,7 @@ class binarytree:
                 f"!!! Binary package does not exist: '{full_path}'\n",
                 noiselevel=-1,
             )
-            return
+            return None
 
         try:
             metadata = self._read_metadata(full_path, s)
@@ -1944,16 +2114,16 @@ class binarytree:
                 f"!!! Invalid binary package: '{full_path}', {e}\n",
                 noiselevel=-1,
             )
-            return
+            return None
 
         try:
-            binpkg_format = get_binpkg_format(full_path)
+            get_binpkg_format(full_path)
         except InvalidBinaryPackageFormat:
             writemsg(
                 f"!!! Invalid binary package: '{full_path}'\n",
                 noiselevel=-1,
             )
-            return
+            return None
 
         invalid_depend = False
         try:
@@ -1962,70 +2132,192 @@ class binarytree:
             invalid_depend = True
         if invalid_depend or not metadata.get("SLOT"):
             writemsg(_("!!! Invalid binary package: '%s'\n") % full_path, noiselevel=-1)
-            return
+            return None
 
-        fetched = False
-        try:
-            build_id = cpv.build_id
-        except AttributeError:
-            build_id = None
+        return {
+            "metadata": dict(metadata.items()),
+            "checksums": perform_multiple_checksums(
+                full_path, hashes=self._pkgindex_hashes
+            ),
+        }
+
+    def _inject_request(
+        self, cpv, current_pkg_path=None, allocated_pkg_path=None, read=None
+    ):
+        """
+        Do the parts of inject that do not need the Packages lock.
+
+        @rtype: _InjectRequest or None
+        @return: The request to pass to _inject_commit, or None if the
+               package is missing or invalid.
+        """
+        from portage.versions import _pkg_str
+
+        if not self.populated:
+            self.populate()
+        if current_pkg_path is None:
+            full_path = self.getname(cpv)
         else:
-            instance_key = self.dbapi._instance_key(cpv)
+            full_path = current_pkg_path
+
+        if read is None:
+            read = self._inject_read(cpv, full_path)
+            if read is None:
+                return None
+        metadata = self.dbapi._aux_cache_slot_dict()
+        metadata.update(read["metadata"])
+
+        old_cpv = cpv if hasattr(cpv, "build_id") else None
+        cpv = _pkg_str(cpv, metadata=metadata, settings=self.settings, db=self.dbapi)
+        return _InjectRequest(
+            cpv,
+            current_pkg_path,
+            allocated_pkg_path,
+            full_path,
+            read["checksums"],
+            old_cpv,
+        )
+
+    def _inject_commit(self, requests):
+        """
+        Move each requested package into place, add it to internal state,
+        and add all of them to the Packages index with one rewrite. The
+        caller must hold the Packages lock.
+
+        @rtype: list
+        @return: For each request, either the injected _pkg_str or the
+               exception that prevented injecting it.
+        """
+        results = []
+        entries = []
+        for req in requests:
+            try:
+                entries.append(self._inject_commit_one(req))
+            except Exception as e:
+                results.append(e)
+            else:
+                results.append(req.cpv)
+
+        if entries:
+            pkgindex = self._inject_load_pkgindex()
+
+            # Drop existing entries that share a PATH with a new one. When
+            # several new entries share a PATH, the last one wins.
+            new_entries = {d["PATH"]: d for d in entries}
+            pkgindex.packages = [
+                d for d in pkgindex.packages if d.get("PATH") not in new_entries
+            ]
+
+            repo_history = {}
+            for d in entries:
+                if d.get("REPO_REVISIONS"):
+                    self._inject_repo_revisions(
+                        pkgindex.header, json.loads(d["REPO_REVISIONS"]), repo_history
+                    )
+            self._update_pkgindex_header(pkgindex.header)
+            pkgindex.packages.extend(
+                self._inject_reread_entries(pkgindex.header, new_entries.values())
+            )
+            self._pkgindex_write(pkgindex)
+            self._inject_pkgindex = (self._pkgindex_stat_key(), pkgindex)
+
+        return results
+
+    def _pkgindex_stat_key(self):
+        """
+        Identify the current Packages file. An atomic rewrite replaces
+        the inode and updates the ctime, so a rewrite by anyone else
+        changes the key.
+        """
+        try:
+            st = os.stat(self._pkgindex_file)
+        except OSError:
+            return None
+        return (st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+    def _inject_load_pkgindex(self):
+        """
+        Return the Packages index for _inject_commit to modify. If the
+        file is still the one the last commit wrote, reuse the index from
+        that commit instead of parsing the file again. The caller must
+        hold the Packages lock.
+        """
+        cached, self._inject_pkgindex = self._inject_pkgindex, None
+        if cached is not None and cached[0] == self._pkgindex_stat_key():
+            return cached[1]
+        pkgindex = self._load_pkgindex()
+        if not self._pkgindex_version_supported(pkgindex):
+            pkgindex = self._new_pkgindex()
+        return pkgindex
+
+    def _inject_reread_entries(self, header, entries):
+        """
+        Return the given index entries as reading them back from the
+        index would. Reading drops keys that are not allowed and empty
+        values, and fills in defaults and values inherited from the
+        header, so this keeps a reused index the same as a parsed one.
+        """
+        written = self._new_pkgindex()
+        written.header = header
+        written.packages = list(entries)
+        written.modified = False
+        f = io.StringIO()
+        written.write(f)
+        f.seek(0)
+        reread = self._new_pkgindex()
+        reread.read(f)
+        return reread.packages
+
+    def _inject_commit_one(self, req):
+        """
+        Move one package into place and add it to internal state.
+
+        @rtype: dict
+        @return: The Packages index entry for the package.
+        """
+        cpv = req.cpv
+        if req.old_cpv is not None:
+            instance_key = self.dbapi._instance_key(req.old_cpv)
             if instance_key in self.dbapi.cpvdict:
                 # This means we've been called by aux_update (or
                 # similar). The instance key typically changes (due to
                 # file modification), so we need to discard existing
                 # instance key references.
-                self.dbapi.cpv_remove(cpv)
+                self.dbapi.cpv_remove(req.old_cpv)
                 self._pkg_paths.pop(instance_key, None)
                 if self._remotepkgs is not None:
-                    fetched = self._remotepkgs.pop(instance_key, None)
+                    self._remotepkgs.pop(instance_key, None)
 
-        cpv = _pkg_str(cpv, metadata=metadata, settings=self.settings, db=self.dbapi)
+        full_path = req.full_path
+        if req.current_pkg_path is not None:
+            if req.allocated_pkg_path is not None:
+                new_path = req.allocated_pkg_path
+            else:
+                new_path = self.getname(cpv, allocate_new=True)
+            try:
+                samefile = os.path.samefile(req.current_pkg_path, new_path)
+            except OSError:
+                samefile = False
+            if not samefile:
+                self._ensure_dir(os.path.dirname(new_path))
+                _movefile(req.current_pkg_path, new_path, mysettings=self.settings)
+            full_path = new_path
 
-        # Reread the Packages index (in case it's been changed by another
-        # process) and then updated it, all while holding a lock.
-        pkgindex_lock = None
-        try:
-            os.makedirs(self.pkgdir, exist_ok=True)
-            pkgindex_lock = lockfile(self._pkgindex_file, wantnewlockfile=1)
-            if current_pkg_path is not None:
-                if allocated_pkg_path is not None:
-                    new_path = allocated_pkg_path
-                else:
-                    new_path = self.getname(cpv, allocate_new=True)
-                try:
-                    samefile = os.path.samefile(current_pkg_path, new_path)
-                except OSError:
-                    samefile = False
-                if not samefile:
-                    self._ensure_dir(os.path.dirname(new_path))
-                    _movefile(current_pkg_path, new_path, mysettings=self.settings)
-                full_path = new_path
+        self._file_permissions(full_path)
 
-            self._file_permissions(full_path)
-            pkgindex = self._load_pkgindex()
-            if not self._pkgindex_version_supported(pkgindex):
-                pkgindex = self._new_pkgindex()
+        # Update state for future isremote calls.
+        instance_key = self.dbapi._instance_key(cpv)
+        if self._remotepkgs is not None:
+            self._remotepkgs.pop(instance_key, None)
+        self.dbapi.cpv_inject(cpv)
+        self._pkg_paths[instance_key] = full_path[len(self.pkgdir) + 1 :]
 
-            d = self._inject_file(pkgindex, cpv, full_path)
-            repo_revisions = (
-                json.loads(d["REPO_REVISIONS"]) if d.get("REPO_REVISIONS") else None
-            )
-            if repo_revisions:
-                self._inject_repo_revisions(pkgindex.header, repo_revisions)
-            self._update_pkgindex_header(pkgindex.header)
-            self._pkgindex_write(pkgindex)
-
-        finally:
-            if pkgindex_lock:
-                unlockfile(pkgindex_lock)
+        d = self._pkgindex_entry(cpv, req.checksums)
 
         # This is used to record BINPKGMD5 in the installed package
         # database, for a package that has just been built.
         cpv._metadata["MD5"] = d["MD5"]
-
-        return cpv
+        return d
 
     def remove(self, cpv: portage.versions._pkg_str) -> None:
         """
@@ -2143,7 +2435,7 @@ class binarytree:
 
         return metadata
 
-    def _inject_repo_revisions(self, header, repo_revisions):
+    def _inject_repo_revisions(self, header, repo_revisions, repo_history=None):
         """
         Inject REPO_REVISIONS from a package into the index header,
         using a history of synced revisions to guarantee forward
@@ -2155,6 +2447,9 @@ class binarytree:
         the sync history, since such revisions suggest that the
         package was not built locally, and in this case its
         REPO_REVISIONS are not intended to be exposed.
+
+        If repo_history is a dict, it caches the sync history by repo
+        name across calls.
         """
         try:
             repos = [
@@ -2163,10 +2458,20 @@ class binarytree:
         except KeyError:
             # Missing repo implies package was not built locally from source.
             return
-        synced_repo_revisions = get_repo_revision_history(
-            self.settings["EROOT"],
-            repos,
-        )
+        if repo_history is None:
+            synced_repo_revisions = get_repo_revision_history(
+                self.settings["EROOT"],
+                repos,
+            )
+        else:
+            # Querying a repo's head runs a subprocess, so do it once per
+            # repo for a whole batch of packages.
+            missing = [repo for repo in repos if repo.name not in repo_history]
+            if missing:
+                fetched = get_repo_revision_history(self.settings["EROOT"], missing)
+                for repo in missing:
+                    repo_history[repo.name] = fetched.get(repo.name, [])
+            synced_repo_revisions = repo_history
         header_repo_revisions = (
             json.loads(header["REPO_REVISIONS"]) if header.get("REPO_REVISIONS") else {}
         )
@@ -2199,47 +2504,6 @@ class binarytree:
             header["REPO_REVISIONS"] = json.dumps(
                 header_repo_revisions, ensure_ascii=False, sort_keys=True
             )
-
-    def _inject_file(self, pkgindex, cpv, filename):
-        """
-        Add a package to internal data structures, and add an
-        entry to the given pkgindex.
-        @param pkgindex: The PackageIndex instance to which an entry
-                will be added.
-        @type pkgindex: PackageIndex
-        @param cpv: A _pkg_str instance corresponding to the package
-                being injected.
-        @type cpv: _pkg_str
-        @param filename: Absolute file path of the package to inject.
-        @type filename: string
-        @rtype: dict
-        @return: A dict corresponding to the new entry which has been
-                added to pkgindex. This may be used to access the checksums
-                which have just been generated.
-        """
-        # Update state for future isremote calls.
-        instance_key = self.dbapi._instance_key(cpv)
-        if self._remotepkgs is not None:
-            self._remotepkgs.pop(instance_key, None)
-
-        self.dbapi.cpv_inject(cpv)
-        self._pkg_paths[instance_key] = filename[len(self.pkgdir) + 1 :]
-        d = self._pkgindex_entry(cpv)
-
-        # If found, remove package(s) with duplicate path.
-        path = d.get("PATH", "")
-        for i in range(len(pkgindex.packages) - 1, -1, -1):
-            d2 = pkgindex.packages[i]
-            if path and path == d2.get("PATH"):
-                # Handle path collisions in $PKGDIR/All
-                # when CPV is not identical.
-                del pkgindex.packages[i]
-            elif cpv == d2.get("CPV"):
-                if path == d2.get("PATH", ""):
-                    del pkgindex.packages[i]
-
-        pkgindex.packages.append(d)
-        return d
 
     def _pkgindex_write(self, pkgindex):
         from portage.util import atomic_ofstream
@@ -2278,11 +2542,12 @@ class binarytree:
             # some seconds might have elapsed since TIMESTAMP
             os.utime(fname, (atime, mtime))
 
-    def _pkgindex_entry(self, cpv):
+    def _pkgindex_entry(self, cpv, checksums=None):
         from portage.checksum import perform_multiple_checksums
 
         """
-        Performs checksums, and gets size and mtime via lstat.
+        Performs checksums, unless they are given, and gets size and
+        mtime via lstat.
         Raises InvalidDependString if necessary.
         @rtype: dict
         @return: a dict containing entry for the given cpv.
@@ -2291,7 +2556,11 @@ class binarytree:
         pkg_path = self.getname(cpv)
 
         d = dict(cpv._metadata.items())
-        d.update(perform_multiple_checksums(pkg_path, hashes=self._pkgindex_hashes))
+        if checksums is None:
+            checksums = perform_multiple_checksums(
+                pkg_path, hashes=self._pkgindex_hashes
+            )
+        d.update(checksums)
 
         d["CPV"] = cpv
         st = os.lstat(pkg_path)
