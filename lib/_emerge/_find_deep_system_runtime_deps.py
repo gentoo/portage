@@ -28,7 +28,7 @@ CORE_TOOLCHAIN = frozenset(
 )
 
 
-def _find_deep_system_runtime_deps(graph, scope="deep"):
+def _find_deep_system_runtime_deps(graph, scope="deep", roots=None):
     """
     Find the packages which must be merged while no build jobs are running.
 
@@ -36,6 +36,7 @@ def _find_deep_system_runtime_deps(graph, scope="deep"):
     @param scope: "deep" for the @system set plus its transitive runtime
             dependencies, "system" for the @system set alone, "toolchain" for
             the core toolchain alone, or "none" for nothing.
+    @param roots: if not None, only consider packages merged into these roots
     @rtype: set
     """
     if scope not in ("deep", "system", "toolchain", "none"):
@@ -47,6 +48,8 @@ def _find_deep_system_runtime_deps(graph, scope="deep"):
     node_stack = []
     for node in graph:
         if not isinstance(node, Package) or node.operation == "uninstall":
+            continue
+        if roots is not None and node.root not in roots:
             continue
         if scope == "toolchain":
             selected = node.cp in CORE_TOOLCHAIN

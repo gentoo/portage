@@ -645,10 +645,24 @@ class Scheduler(PollScheduler):
         if not params["implicit_system_deps"]:
             return
 
+        # A partially merged package can only break a running job if the job
+        # executes it or builds against it. Jobs execute what is installed in
+        # the running root, and source builds also build against their
+        # SYSROOT, or against ROOT with --root-deps. Packages merged into any
+        # other ROOT are invisible to the running jobs, so they need not wait.
+        roots = {self._running_root.root}
+        for pkg in self._mergelist:
+            if isinstance(pkg, Package) and pkg.operation == "merge" and not pkg.built:
+                roots.add(pkg.root_config.settings["ESYSROOT"])
+                if self.myopts.get("--root-deps") is True:
+                    roots.add(pkg.root)
+
         deep_system_deps = self._deep_system_deps
         deep_system_deps.clear()
         deep_system_deps.update(
-            _find_deep_system_runtime_deps(self._digraph, scope=self._merge_wait_scope)
+            _find_deep_system_runtime_deps(
+                self._digraph, scope=self._merge_wait_scope, roots=roots
+            )
         )
         deep_system_deps.difference_update(
             [pkg for pkg in deep_system_deps if pkg.operation != "merge"]

@@ -5,6 +5,7 @@ import contextlib
 import io
 
 from _emerge._find_deep_system_runtime_deps import _find_deep_system_runtime_deps
+from _emerge.Scheduler import Scheduler
 from _emerge.main import insert_optional_args, parse_opts
 from portage.tests import TestCase
 from portage.tests.resolver.ResolverPlayground import ResolverPlayground
@@ -89,6 +90,100 @@ class MergeWaitScopeTestCase(TestCase):
 
             self.assertRaises(
                 ValueError, _find_deep_system_runtime_deps, graph, scope="bogus"
+            )
+        finally:
+            playground.cleanup()
+
+    def testMergeWaitRoots(self):
+        """
+        Only system packages that running jobs can execute or build against
+        wait: those in the running root, and those in the SYSROOT of a source
+        build. System packages merged into another ROOT do not.
+        """
+        pkgs = {
+            "sys-libs/glibc-1": {
+                "EAPI": "8",
+                "RDEPEND": "dev-libs/runtime-dep",
+            },
+            "dev-libs/runtime-dep-1": {
+                "EAPI": "8",
+            },
+            "app-misc/tool-1": {
+                "EAPI": "8",
+                "BDEPEND": "sys-libs/glibc",
+            },
+        }
+        profile = {"packages": ["*sys-libs/glibc"]}
+
+        def system_deps(playground, atoms, options):
+            result = playground.run(atoms, options=options)
+            self.assertTrue(result.success, "depgraph failed")
+            depgraph = result.depgraph
+            sched = Scheduler.__new__(Scheduler)
+            sched.myopts = options
+            sched._deep_system_deps = set()
+            sched._digraph = depgraph._dynamic_config.digraph
+            sched._mergelist = depgraph.altlist()
+            sched._merge_wait_scope = "deep"
+            sched._running_root = depgraph._frozen_config._running_root
+            sched._find_system_deps()
+            return {
+                (pkg.cp, "host" if pkg.root == sched._running_root.root else "target")
+                for pkg in sched._deep_system_deps
+            }
+
+        host = {("sys-libs/glibc", "host"), ("dev-libs/runtime-dep", "host")}
+        target = {("sys-libs/glibc", "target"), ("dev-libs/runtime-dep", "target")}
+
+        # SYSROOT is /, so builds don't see the target root at all.
+        playground = ResolverPlayground(ebuilds=pkgs, profile=profile, targetroot=True)
+        try:
+            self.assertEqual(
+                system_deps(playground, ["sys-libs/glibc"], {"--emptytree": True}),
+                set(),
+            )
+            self.assertEqual(
+                system_deps(
+                    playground,
+                    ["app-misc/tool"],
+                    {"--emptytree": True, "--with-bdeps": "y"},
+                ),
+                host,
+            )
+            # --root-deps puts build dependencies in ROOT, so builds build
+            # against it.
+            self.assertEqual(
+                system_deps(
+                    playground,
+                    ["sys-libs/glibc"],
+                    {"--emptytree": True, "--root-deps": True},
+                ),
+                target,
+            )
+        finally:
+            playground.cleanup()
+
+        # SYSROOT is the target root, so source builds build against it.
+        playground = ResolverPlayground(
+            ebuilds=pkgs,
+            binpkgs=pkgs,
+            profile=profile,
+            targetroot=True,
+            sysroot=True,
+        )
+        try:
+            self.assertEqual(
+                system_deps(playground, ["sys-libs/glibc"], {"--emptytree": True}),
+                target,
+            )
+            # Without source builds, nothing builds against the target root.
+            self.assertEqual(
+                system_deps(
+                    playground,
+                    ["sys-libs/glibc"],
+                    {"--emptytree": True, "--usepkgonly": True},
+                ),
+                set(),
             )
         finally:
             playground.cleanup()
