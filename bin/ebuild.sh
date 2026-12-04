@@ -96,6 +96,34 @@ else
 	command_not_found_handle() {
 		die "External commands disallowed while sourcing ebuild: ${*}"
 	}
+
+	pre_source_sandbox() {
+		export SANDBOX_ON=1
+		# DENY seems to take priority over READ+WRITE so don't use it.
+		#export SANDBOX_DENY="/"
+		export SANDBOX_PREDICT=""
+		export SANDBOX_READ="${EBUILD}:${BASH_SOURCE[1]}:${SANDBOX_LOG}"
+		export SANDBOX_WRITE="${SANDBOX_LOG}:/dev/null"
+		[[ ${PORTAGE_DEBUG} != 1 ]] || export SANDBOX_DEBUG=1
+
+		# We need inherit to work.
+		local repo_location
+		for repo_location in "${PORTAGE_ECLASS_LOCATIONS[@]}"; do
+			local potential_location="${repo_location}/eclass"
+			if [[ -d ${potential_location} ]]; then
+				SANDBOX_READ+=":${potential_location}"
+			fi
+		done
+
+		# Give a nicer error message in case someone is confused.
+		adddeny() { die "External commands disallowed while sourcing ebuild: ${FUNCNAME}" ; }
+		addpredict() { die "External commands disallowed while sourcing ebuild: ${FUNCNAME}" ; }
+		addread() { die "External commands disallowed while sourcing ebuild: ${FUNCNAME}" ; }
+		addwrite() { die "External commands disallowed while sourcing ebuild: ${FUNCNAME}" ; }
+
+		# Disallow any tampering.
+		readonly SANDBOX_{ALLOW,ACTIVE,DENY,DEBUG,ON,PREDICT,READ,WRITE}
+	}
 fi
 
 # Don't use sandbox's BASH_ENV for new shells because it does
@@ -633,35 +661,6 @@ if [[ ${EBUILD_PHASE} != clean?(rm) ]]; then
 		unset -v E_RESTRICT PROVIDES_EXCLUDE REQUIRES_EXCLUDE
 		unset -v MASKED_USE E_MASKED_USE
 		unset -v PORTAGE_EXPLICIT_INHERIT
-
-		pre_source_sandbox() {
-			export SANDBOX_ON=1
-			# DENY seems to take priority over READ+WRITE so
-			# don't use it.
-			#export SANDBOX_DENY="/"
-			export SANDBOX_PREDICT=""
-			export SANDBOX_READ="${EBUILD}:${BASH_SOURCE[1]}:${SANDBOX_LOG}"
-			export SANDBOX_WRITE="${SANDBOX_LOG}:/dev/null"
-			[[ ${PORTAGE_DEBUG} != 1 ]] || export SANDBOX_DEBUG=1
-
-			# We need inherit to work
-			local repo_location
-			for repo_location in "${PORTAGE_ECLASS_LOCATIONS[@]}"; do
-				local potential_location="${repo_location}/eclass"
-				if [[ -d ${potential_location} ]]; then
-					SANDBOX_READ+=":${potential_location}"
-				fi
-			done
-
-			# Give a nicer error message in case someone is confused
-			adddeny() { die "External commands disallowed while sourcing ebuild: ${FUNCNAME}" ; }
-			addpredict() { die "External commands disallowed while sourcing ebuild: ${FUNCNAME}" ; }
-			addread() { die "External commands disallowed while sourcing ebuild: ${FUNCNAME}" ; }
-			addwrite() { die "External commands disallowed while sourcing ebuild: ${FUNCNAME}" ; }
-
-			# Disallow any tampering
-			readonly SANDBOX_{ALLOW,ACTIVE,DENY,DEBUG,ON,PREDICT,READ,WRITE}
-		}
 
 		# We can't unset these post-sourcing because of `readonly`
 		# as we don't want the sourced ebuild to be able to modify
