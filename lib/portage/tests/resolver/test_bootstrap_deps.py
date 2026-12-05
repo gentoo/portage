@@ -60,7 +60,7 @@ class BootstrapChainTestCase(TestCase):
         )
 
         playground = ResolverPlayground(
-            ebuilds=ebuilds, installed=installed, user_config=user_config, debug=True
+            ebuilds=ebuilds, installed=installed, user_config=user_config
         )
         try:
             for test_case in test_cases:
@@ -124,7 +124,7 @@ class BootstrapChainTestCase(TestCase):
         )
 
         playground = ResolverPlayground(
-            ebuilds=ebuilds, installed=installed, user_config=user_config, debug=True
+            ebuilds=ebuilds, installed=installed, user_config=user_config
         )
         try:
             for test_case in test_cases:
@@ -187,7 +187,7 @@ class BootstrapChainTestCase(TestCase):
         )
 
         playground = ResolverPlayground(
-            ebuilds=ebuilds, installed=installed, user_config=user_config, debug=True
+            ebuilds=ebuilds, installed=installed, user_config=user_config
         )
         try:
             for test_case in test_cases:
