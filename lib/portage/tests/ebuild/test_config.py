@@ -536,6 +536,7 @@ class ConfigTestCase(TestCase):
         }
 
         playground = ResolverPlayground(patches=patches)
+        self.addCleanup(playground.cleanup)
         user_patches = config(clone=playground.settings)._user_patches
 
         # patches under ${PN} apply for all versions and slots
@@ -579,6 +580,7 @@ class ConfigTestCase(TestCase):
         }
 
         playground = ResolverPlayground(patches=patches)
+        self.addCleanup(playground.cleanup)
         settings = config(clone=playground.settings)
 
         files = lambda d: {os.path.join(d, f) for f in patches[d]}
@@ -654,6 +656,7 @@ class ConfigTestCase(TestCase):
         }
 
         playground = ResolverPlayground(patches=patches)
+        self.addCleanup(playground.cleanup)
         settings = config(clone=playground.settings)
 
         # application of non-versioned patches only (no v2 patches)
