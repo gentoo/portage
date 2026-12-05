@@ -85,6 +85,10 @@ class ResolverPlayground:
     # disables sharing.
     metadata_cache_dir = None
 
+    # Directory to create the EPREFIX of each playground in. Set by the test
+    # suite's conftest; None uses the default of tempfile.
+    tmp_root = None
+
     # Restore nothing from the cache, and check the files that egencache
     # generates against the ones that would have been restored (see
     # TEST-NOTES).
@@ -190,7 +194,7 @@ class ResolverPlayground:
         self.debug = debug
         if True:
             if eprefix is None:
-                self.eprefix = normalize_path(tempfile.mkdtemp())
+                self.eprefix = normalize_path(tempfile.mkdtemp(dir=self.tmp_root))
             else:
                 self.eprefix = normalize_path(eprefix)
 

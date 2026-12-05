@@ -82,6 +82,22 @@ def metadata_cache(request, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True, scope="session")
+def playground_tmp_root(tmp_path_factory):
+    """
+    Create the playgrounds below pytest's own temporary directory, which
+    pytest prunes, instead of directly in /tmp, where a failed test or a
+    killed run leaves them behind.
+    """
+    from portage.tests.resolver.ResolverPlayground import ResolverPlayground
+
+    ResolverPlayground.tmp_root = str(tmp_path_factory.getbasetemp())
+    try:
+        yield
+    finally:
+        ResolverPlayground.tmp_root = None
+
+
+@pytest.fixture(autouse=True, scope="session")
 def verify_probe_caches():
     import _emerge.depgraph
 

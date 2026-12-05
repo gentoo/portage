@@ -39,6 +39,14 @@ well as poking holes in the current code (isvalidatom is an example).  So someti
 a test to point out that "this needs fixing" but it doesn't affect portage's overall
 functionality.  You should raise portage.tests.SkipException in that case.
 
+Playground directories
+----------------------
+
+Under pytest, each ResolverPlayground creates its EPREFIX below pytest's
+basetemp rather than directly in /tmp. One that is not cleaned up, because
+its test failed, the run was killed, or it was created with debug=True, is
+removed along with the rest of its run's directory once pytest prunes it.
+
 Playground metadata cache
 -------------------------
 
