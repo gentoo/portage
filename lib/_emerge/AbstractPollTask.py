@@ -1,7 +1,6 @@
-# Copyright 1999-2020 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
-import array
 import errno
 import os
 
@@ -14,42 +13,6 @@ class AbstractPollTask(AsynchronousTask):
     __slots__ = ("_registered",)
 
     _bufsize = 4096
-
-    def _read_array(self, f):
-        """
-        NOTE: array.fromfile() is used here only for testing purposes,
-        because it has bugs in all known versions of Python (including
-        Python 2.7 and Python 3.2). See PipeReaderArrayTestCase.
-
-        A benchmark that copies bytes from /dev/zero to /dev/null shows
-        that arrays give a 15% performance improvement for Python 2.7.14.
-        However, arrays significantly *decrease* performance for Python 3.
-        """
-        buf = array.array("B")
-        try:
-            buf.fromfile(f, self._bufsize)
-        except EOFError:
-            pass
-        except TypeError:
-            # Python 3.2:
-            # TypeError: read() didn't return bytes
-            pass
-        except OSError as e:
-            # EIO happens with pty on Linux after the
-            # slave end of the pty has been closed.
-            if e.errno == errno.EIO:
-                # EOF: return empty string of bytes
-                pass
-            elif e.errno == errno.EAGAIN:
-                # EAGAIN: return None
-                buf = None
-            else:
-                raise
-
-        if buf is not None:
-            buf = buf.tobytes()
-
-        return buf
 
     def _read_buf(self, fd):
         """
@@ -67,9 +30,6 @@ class AbstractPollTask(AsynchronousTask):
         @rtype: bytes or None
         @return: A string of bytes, or None
         """
-        # NOTE: array.fromfile() is no longer used here because it has
-        # bugs in all known versions of Python (including Python 2.7
-        # and Python 3.2).
         buf = None
         try:
             buf = os.read(fd, self._bufsize)

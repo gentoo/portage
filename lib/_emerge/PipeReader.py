@@ -1,4 +1,4 @@
-# Copyright 1999-2020 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import fcntl
@@ -15,7 +15,7 @@ class PipeReader(AbstractPollTask):
     current process.
     """
 
-    __slots__ = ("input_files",) + ("_read_data", "_use_array")
+    __slots__ = ("input_files", "_read_data")
 
     def _start(self):
         self._read_data = []
@@ -26,10 +26,7 @@ class PipeReader(AbstractPollTask):
                 fd, fcntl.F_SETFL, fcntl.fcntl(fd, fcntl.F_GETFL) | os.O_NONBLOCK
             )
 
-            if self._use_array:
-                self.scheduler.add_reader(fd, self._array_output_handler, f)
-            else:
-                self.scheduler.add_reader(fd, self._output_handler, fd)
+            self.scheduler.add_reader(fd, self._output_handler, fd)
 
         self._registered = True
 
@@ -58,21 +55,6 @@ class PipeReader(AbstractPollTask):
                 self.returncode = self.returncode or os.EX_OK
                 self._async_wait()
                 break
-
-    def _array_output_handler(self, f):
-        while True:
-            data = self._read_array(f)
-            if data is None:
-                break
-            if data:
-                self._read_data.append(data)
-            else:
-                self._unregister()
-                self.returncode = self.returncode or os.EX_OK
-                self._async_wait()
-                break
-
-        return True
 
     def _unregister(self):
         """

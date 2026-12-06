@@ -1,4 +1,4 @@
-# Copyright 1998-2020, 2023 Gentoo Authors
+# Copyright 1998-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import functools
@@ -8,7 +8,6 @@ import shutil
 import socket
 import tempfile
 
-import pytest
 from _emerge.PipeReader import PipeReader
 
 from portage.tests import TestCase
@@ -17,9 +16,6 @@ from portage.util.futures import asyncio
 
 
 class PipeReaderTestCase(TestCase):
-    _use_array = False
-    _echo_cmd = "echo -n '%s'"
-
     def test_pipe(self):
         def make_pipes():
             return os.pipe(), None
@@ -64,14 +60,11 @@ class PipeReaderTestCase(TestCase):
         read from the pipe.
         """
 
-        # WARNING: It is very important to use unbuffered mode here,
-        # in order to avoid issue 5380 with python3.
         master_file = os.fdopen(master_fd, "rb", 0)
         scheduler = global_event_loop()
 
         consumer = PipeReader(
             input_files={"producer": master_file},
-            _use_array=self._use_array,
             scheduler=scheduler,
         )
         consumer.start()
@@ -80,7 +73,7 @@ class PipeReaderTestCase(TestCase):
             asyncio.create_subprocess_exec(
                 "bash",
                 "-c",
-                self._echo_cmd % test_string,
+                f"echo -n '{test_string}'",
                 stdout=slave_fd,
                 loop=scheduler,
             )
@@ -109,15 +102,3 @@ class PipeReaderTestCase(TestCase):
             finally:
                 if cleanup is not None:
                     cleanup()
-
-
-@pytest.mark.xfail()  # This fails sometimes, that's the reason of xfail here
-class PipeReaderArrayTestCase(PipeReaderTestCase):
-    _use_array = True
-    # sleep allows reliable triggering of the failure mode on fast computers
-    _echo_cmd = "sleep 0.1 ; echo -n '%s'"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # https://bugs.python.org/issue5380
-        # https://bugs.pypy.org/issue956
