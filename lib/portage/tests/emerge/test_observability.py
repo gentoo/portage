@@ -197,11 +197,19 @@ class ObservabilitySnapshotTestCase(TestCase):
         self.assertEqual(by_cpv["dev-libs/foo-1.2"]["kind"], "build")
         self.assertEqual(by_cpv["sys-apps/bar-3"]["kind"], "merge")
 
-    def test_snapshot_includes_builddir(self):
+    def test_snapshot_includes_paths(self):
+        logdir_log = "/var/log/portage/dev-libs:foo-1.2:20261206-120000.log"
+        tmpdir_log = "/var/tmp/portage/sys-apps/bar-3/temp/build.log"
         build = EbuildBuild(_Pkg("dev-libs/foo-1.2"), pid=7)
-        build.settings = _Settings(PORTAGE_BUILDDIR="/var/tmp/portage/dev-libs/foo-1.2")
+        build.settings = _Settings(
+            PORTAGE_BUILDDIR="/var/tmp/portage/dev-libs/foo-1.2",
+            PORTAGE_LOG_FILE=logdir_log,
+        )
         inner = EbuildBuild(_Pkg("sys-apps/bar-3"))
-        inner.settings = _Settings(PORTAGE_BUILDDIR="/var/tmp/portage/sys-apps/bar-3")
+        inner.settings = _Settings(
+            PORTAGE_BUILDDIR="/var/tmp/portage/sys-apps/bar-3",
+            PORTAGE_LOG_FILE=tmpdir_log,
+        )
         merge = PackageMerge(inner)
         nodir = EbuildBuild(_Pkg("dev-libs/baz-1"), pid=8)
         nodir.settings = _Settings()
@@ -220,6 +228,9 @@ class ObservabilitySnapshotTestCase(TestCase):
             "/var/tmp/portage/sys-apps/bar-3",
         )
         self.assertNotIn("builddir", by_cpv["dev-libs/baz-1"])
+        self.assertEqual(by_cpv["dev-libs/foo-1.2"]["log_file"], logdir_log)
+        self.assertEqual(by_cpv["sys-apps/bar-3"]["log_file"], tmpdir_log)
+        self.assertNotIn("log_file", by_cpv["dev-libs/baz-1"])
 
     def test_snapshot_includes_cgroup_resources(self):
         build = EbuildBuild(_Pkg("dev-libs/foo-1.2"), pid=7)

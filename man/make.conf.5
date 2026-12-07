@@ -718,9 +718,14 @@ below; it is removed when emerge exits. Query it with \fBportageq jobs\fR
 or \fBemerge \-\-status\fR.
 A \fI/run/portage/emerge\-<pid>.sock\fR Unix socket additionally streams
 newline\-delimited JSON snapshots to connected clients; members of the
-portage group may connect. This feature
-degrades silently when the runtime directory is not writable (for
-example, for an unprivileged emerge).
+portage group may connect. Each task reports its build directory, which
+is private to the portage user (see \fBPORTAGE_WORKDIR_MODE\fR), and its
+build log. With \fBPORTAGE_LOGDIR\fR set and writable, the build log is
+written there instead, where members of the portage group can read it.
+With \fBcompress\-build\-logs\fR in \fBFEATURES\fR, the log is a gzip
+stream that is still being written.
+This feature degrades silently when the runtime directory is not
+writable (for example, for an unprivileged emerge).
 .TP
 .B packdebug
 Create a tarball of debug information and source files for use with

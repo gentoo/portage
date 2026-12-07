@@ -221,8 +221,11 @@ def build_snapshot(monitor):
             "build_elapsed": build_elapsed,
         }
         settings = _task_attr(task, "settings")
-        if settings is not None and settings.get("PORTAGE_BUILDDIR"):
-            entry["builddir"] = settings["PORTAGE_BUILDDIR"]
+        if settings is not None:
+            if settings.get("PORTAGE_BUILDDIR"):
+                entry["builddir"] = settings["PORTAGE_BUILDDIR"]
+            if settings.get("PORTAGE_LOG_FILE"):
+                entry["log_file"] = settings["PORTAGE_LOG_FILE"]
         if frozen_res is not None:
             entry["resources"] = frozen_res
         elif cgroup is not None:
