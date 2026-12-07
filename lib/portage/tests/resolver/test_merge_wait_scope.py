@@ -150,15 +150,15 @@ class MergeWaitScopeTestCase(TestCase):
                 ),
                 host,
             )
-            # --root-deps puts build dependencies in ROOT, so builds build
-            # against it.
+            # --root-deps installs build dependencies into ROOT as well, but
+            # builds don't use them there.
             self.assertEqual(
                 system_deps(
                     playground,
                     ["sys-libs/glibc"],
                     {"--emptytree": True, "--root-deps": True},
                 ),
-                target,
+                set(),
             )
         finally:
             playground.cleanup()

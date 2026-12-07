@@ -810,8 +810,7 @@ a quarter of all packages. \fBsystem\fR selects only the \fB@system\fR set
 itself, \fBtoolchain\fR only the core toolchain, and \fBnone\fR nothing at
 all. Narrowing the scope trades away the protection described above.
 In every scope, only packages merged into the running root, or into the
-\fBSYSROOT\fR of a package being built from source (or its \fBROOT\fR with
-\fB\-\-root\-deps\fR), are selected, since
+\fBSYSROOT\fR of a package being built from source, are selected, since
 packages merged into any other \fBROOT\fR are not used by running jobs.
 .br
 Note that this option does not disable the \fImerge\-wait\fR feature, which
