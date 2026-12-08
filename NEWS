@@ -83,34 +83,14 @@ Features:
 * backtracking: Reject similar candidates early to avoid wasting a cycle
   on them.
 
-* BinpkgVerifier: Don't hash a binary package twice (bug #866085).
-
-* config: Cache parsed /etc/portage/env files instead of parsing them again for
-  each package that uses them (bug #980779).
-
-  Edits to these files are therefore no longer seen by an emerge that is
-  already running.
-
 * depgraph: Make FEATURES="buildpkg-proactive" trigger a rebuild when
   --binpkg-respect-user-patches would mask a binary package.
 
 * depgraph: Show what backtracking kept running into when it fails
   (bug #598503).
 
-* dosym: Accelerate pathname canonicalisation by processing components in a
-  single pass.
-
-* ebuild.sh: Speed up metadata generation by avoiding a subshell for each
-  metadata key in the depend phase.
-
 * ebuild.sh: The execution trace shown in debug mode now includes the basename
   of the source file, the line number and the name of the function, if any.
-
-* EbuildBuildDir: Don't hold category directory lock for as long (bug #866085).
-
-* EbuildPhase: Skip locks when no phases or hooks exist (bug #866085).
-
-  This should help binary package merge time performance in particular.
 
 * emerge, Scheduler: Only report resource summary (from cgroups) with
   emerge -vv (newly supported).
@@ -134,12 +114,6 @@ Features:
   With --depclean, and --prune without --nodeps, a package is unmerged only
   after the packages that depend on it.
 
-* estrip: Accelerate inode lookups by obtaining inode numbers for all candidate
-  files with a single invocation of find(1).
-
-* isolated-functions.sh: Accelerate the output commands by avoiding subshells.
-  For a message of one line, einfo takes less than a tenth of the time.
-
 * observability: Make the socket accessible to the portage group, publish
   each task's build directory, track builds of the same package for
   different ROOTs separately, and sort "emerge --status" by phase. The
@@ -150,20 +124,11 @@ Features:
   As we've done recently, conditionalise more on whether a phase is defined
   as well as if any hooks exist for that phase.
 
-* sets: Speed up matching package sets.
-
 * unmerge: Skip the pkg_prerm and pkg_postrm spawns when neither the package
   nor any bashrc or ebuild hook file defines them (bug #982327).
 
   Top-level bashrc code therefore no longer runs for those phases of such
   packages.
-
-* vartree: Skip preserve-libs linkmap rebuild when it is unnecessary
-  (bug #772353).
-
-  This improves merge time performance.
-
-* vartree: Use an index for package ownership lookups for paths.
 
 Bug fixes:
 
@@ -318,6 +283,41 @@ Performance:
   job can see it. Installing binary packages, especially into a separate
   ROOT, no longer alternates between running jobs and running merges
   (bug #866085).
+
+* EbuildBuildDir: Don't hold category directory lock for as long (bug #866085).
+
+* EbuildPhase: Skip locks when no phases or hooks exist (bug #866085).
+
+  This should help binary package merge time performance in particular.
+
+* config: Cache parsed /etc/portage/env files instead of parsing them again for
+  each package that uses them (bug #980779).
+
+  Edits to these files are therefore no longer seen by an emerge that is
+  already running.
+
+* BinpkgVerifier: Don't hash a binary package twice (bug #866085).
+
+* dosym: Accelerate pathname canonicalisation by processing components in a
+  single pass.
+
+* ebuild.sh: Speed up metadata generation by avoiding a subshell for each
+  metadata key in the depend phase.
+
+* estrip: Accelerate inode lookups by obtaining inode numbers for all candidate
+  files with a single invocation of find(1).
+
+* isolated-functions.sh: Accelerate the output commands by avoiding subshells.
+  For a message of one line, einfo takes less than a tenth of the time.
+
+* sets: Speed up matching package sets.
+
+* vartree: Skip preserve-libs linkmap rebuild when it is unnecessary
+  (bug #772353).
+
+  This improves merge time performance.
+
+* vartree: Use an index for package ownership lookups for paths.
 
 Cleanups:
 
