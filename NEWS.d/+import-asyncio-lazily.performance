@@ -1,0 +1,3 @@
+portage: Don't import asyncio when importing portage, cutting the cost of
+the import by about 70%. Helpers run in the ebuild environment, such as
+xattr-helper.py, start about 15 ms sooner.

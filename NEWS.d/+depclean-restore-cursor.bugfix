@@ -1,0 +1,2 @@
+depclean: Restore the cursor when interrupted while calculating
+dependencies.
