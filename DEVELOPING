@@ -212,18 +212,20 @@ Releases
 0. Before starting: CI MUST BE GREEN!
 
 1. Repository mangling:
+        - Set VERSION=
 	- Collect the news fragments into NEWS (requires dev-python/towncrier):
 	  towncrier build --yes --version ${VERSION}
 	  This also removes the fragments with git rm. Review the new NEWS
 	  section, e.g. the order of the entries.
 	- Update meson.build
+	  grep -q "version.*${VERSION}" || echo "You forgot to update meson.build!"
 	- git commit --signoff --message "NEWS, meson.build: prepare for portage-${VERSION}" NEWS NEWS.d meson.build
 
 2. Run the tests:
-     - meson setup -Dcode-only=true build
-     - meson test -C build --verbose
-   Use meson setup's --native-file to override the Python version. See
-   Python versions listed in tox.ini.
+	- meson setup -Dcode-only=true build
+	- meson test -C build --verbose
+	Use meson setup's --native-file to override the Python version. See
+	Python versions listed in tox.ini.
 
 3. Bump the Portage ebuild, including any changes in the live ebuild. Don't
 	commit yet because we don't have the tarball yet.
