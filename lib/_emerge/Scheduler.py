@@ -112,7 +112,7 @@ class Scheduler(PollScheduler):
         )
 
     class _binpkg_opts_class(SlotObject):
-        __slots__ = ("fetchonly", "getbinpkg", "pretend")
+        __slots__ = ("buildpkgonly", "fetchonly", "getbinpkg", "pretend")
 
     class _pkg_count_class(SlotObject):
         __slots__ = ("curval", "maxval")
