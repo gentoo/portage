@@ -1,4 +1,4 @@
-# Copyright 1999-2024 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import functools
@@ -144,7 +144,7 @@ class Binpkg(CompositeTask):
             self.wait()
             return
 
-        if not (self.opts.pretend or self.opts.fetchonly):
+        if not (self.opts.pretend or self.opts.fetchonly or self.opts.buildpkgonly):
             self._start_task(
                 AsyncTaskFuture(future=self._build_dir.async_lock()),
                 self._start_fetcher,
@@ -291,7 +291,7 @@ class Binpkg(CompositeTask):
             except OSError:
                 pass
 
-        if self.opts.fetchonly:
+        if self.opts.fetchonly or self.opts.buildpkgonly:
             self._current_task = None
             self.returncode = os.EX_OK
             self.wait()
@@ -602,7 +602,7 @@ class Binpkg(CompositeTask):
         Release the lock asynchronously, and if a returncode parameter
         is given then set self.returncode and notify exit listeners.
         """
-        if self.opts.pretend or self.opts.fetchonly:
+        if self.opts.pretend or self.opts.fetchonly or self.opts.buildpkgonly:
             if returncode is not None:
                 self.returncode = returncode
                 self._async_wait()
