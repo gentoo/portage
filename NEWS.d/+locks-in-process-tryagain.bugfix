@@ -1,0 +1,3 @@
+locks: Don't release a held lock when the same process tries to take it
+again. With parallel pkg_pretend, a second job for the same package could
+remove ${T} while the first was still running.

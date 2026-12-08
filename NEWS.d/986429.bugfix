@@ -1,0 +1,2 @@
+depgraph: Fix "AttributeError: 'vardbapi' object has no attribute 'bintree'"
+with --quickpkg-direct.

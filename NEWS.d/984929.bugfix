@@ -1,0 +1,4 @@
+depgraph: Don't let a || ( ) choice satisfied by the installed package block
+a slot operator update, which kept dev-libs/openssl-4 from being pulled in
+because of the || ( openssl-compat:3 openssl:0/3 ) dependency of
+x11-drivers/nvidia-drivers.

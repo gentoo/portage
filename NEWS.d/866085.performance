@@ -1,0 +1,4 @@
+Scheduler: Don't let binary package jobs hold back merges with
+FEATURES="merge-wait", and hold back a system package only while a running
+job can see it. Installing binary packages, especially into a separate
+ROOT, no longer alternates between running jobs and running merges.
