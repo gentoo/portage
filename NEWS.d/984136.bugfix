@@ -1,1 +1,0 @@
-bin: Explicitly die on sandbox violations for cleaner diagnostics.

@@ -1,3 +1,0 @@
-phase-helpers.sh: Have a single function expand PATCHES, DOCS and HTML_DOCS.
-Scalar values of DOCS and HTML_DOCS are now split irrespective of the
-prevailing value of IFS, and associative arrays are ignored.

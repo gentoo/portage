@@ -1,2 +1,0 @@
-ebuild.sh: Prevent the pre_source_sandbox() function from leaking into the
-saved ebuild environment, as it has done since portage-3.0.82.

@@ -19,6 +19,327 @@ collected into this file with towncrier when releasing. See NEWS.d/README.
 Releases
 --------
 
+portage-3.0.84 (2026-12-08)
+--------------
+
+More significant improvements to circular dependency handling, as well
+as performance improvements for merges (in particular binary packages).
+
+Fixed backtracking to not waste cycles on 'dead end' solutions, which are
+especially problematic with binpkgs where such solutions arise easily.
+
+Breaking changes:
+
+* ebuild.sh: Portage no longer enables the expand_aliases shell option of its
+  own accord. Aliases defined by bashrc files can no longer interfere with
+  ebuilds and eclasses.
+
+* ebuild.sh: Require bash-5.3 for all EAPIs.
+
+  The primary motivation for this was to use Bash's new nofork command
+  substitution.
+
+* XARGS is no longer exported to the ebuild environment. Its value was
+  invariably equivalent to "xargs -r".
+
+Security:
+
+* bintree: Additionally use BLAKE2B and SHA512 in Packages index
+
+  MD5 and SHA1 are retained to aid transition but will be dropped at a later
+  time.
+
+* isolated-functions.sh: Prevent the state of the output commands from being
+  inherited from the environment, so as to protect against code injection.
+
+* isolated-functions.sh: Validate the terminal width before using it in an
+  arithmetic context, so as to protect against code injection.
+
+* make.globals: Use SHA512 as the digest algorithm in
+  PORTAGE_GPG_SIGNING_COMMAND.
+
+Features:
+
+* AbstractEbuildProcess: Warn when a phase's output is still open after the
+  exit timeout instead of giving up on it silently (bug #866085).
+
+* Add the MASKED_USE ebuild variable, in the experimental EAPI "10-pre"
+  (bug #790422).
+
+  It masks USE flags depending on the state of other USE flags, so that for
+  example the python targets of a package whose python support is optional
+  do not cause rebuilds, or prevent the use of binary packages, while that
+  support is disabled. See ebuild(5). In its output, emerge shows these
+  flags in a separate MASKED_USE variable, along with the flags that mask
+  them.
+
+* backtracking: Reject a binary package early if we have several unusable
+  binpkgs rather than trying them all (bug #960617).
+
+  This is for the case where we know they're all fail for the same reason
+  as they have the same sub-slot dep recorded, but say have a different
+  BUILD_ID.
+
+* backtracking: Reject similar candidates early to avoid wasting a cycle
+  on them.
+
+* BinpkgVerifier: Don't hash a binary package twice (bug #866085).
+
+* config: Cache parsed /etc/portage/env files instead of parsing them again for
+  each package that uses them (bug #980779).
+
+  Edits to these files are therefore no longer seen by an emerge that is
+  already running.
+
+* depgraph: Make FEATURES="buildpkg-proactive" trigger a rebuild when
+  --binpkg-respect-user-patches would mask a binary package.
+
+* depgraph: Show what backtracking kept running into when it fails
+  (bug #598503).
+
+* dosym: Accelerate pathname canonicalisation by processing components in a
+  single pass.
+
+* ebuild.sh: Speed up metadata generation by avoiding a subshell for each
+  metadata key in the depend phase.
+
+* ebuild.sh: The execution trace shown in debug mode now includes the basename
+  of the source file, the line number and the name of the function, if any.
+
+* EbuildBuildDir: Don't hold category directory lock for as long (bug #866085).
+
+* EbuildPhase: Skip locks when no phases or hooks exist (bug #866085).
+
+  This should help binary package merge time performance in particular.
+
+* emerge, Scheduler: Only report resource summary (from cgroups) with
+  emerge -vv (newly supported).
+
+* emerge: Add --cycle-break=y, which builds a package twice, first with
+  reduced USE, for cycles such as dev-libs/libsodium and app-crypt/minisign
+  with USE=verify-sig (bug #175808, bug #222601, bug #937260).
+
+* emerge: Report packages that are merged before one of their runtime
+  dependencies in order to break a cycle (bug #647824).
+
+* emerge: Solve a circular dependency by selecting an older version that
+  lacks the dependency closing the cycle (bug #407351).
+
+* emerge: Solve a circular dependency with an autounmask USE change when the
+  flag was not set by the user (bug #175808).
+
+* emerge: Unmerge packages in parallel with --jobs for --depclean, --prune,
+  --clean and AUTOCLEAN (bug #570472).
+
+  With --depclean, and --prune without --nodeps, a package is unmerged only
+  after the packages that depend on it.
+
+* estrip: Accelerate inode lookups by obtaining inode numbers for all candidate
+  files with a single invocation of find(1).
+
+* isolated-functions.sh: Accelerate the output commands by avoiding subshells.
+  For a message of one line, einfo takes less than a tenth of the time.
+
+* observability: Make the socket accessible to the portage group, publish
+  each task's build directory, track builds of the same package for
+  different ROOTs separately, and sort "emerge --status" by phase. The
+  schema version is 3.
+
+* Scheduler: Don't serialise setup phases if not defined (bug #866085).
+
+  As we've done recently, conditionalise more on whether a phase is defined
+  as well as if any hooks exist for that phase.
+
+* sets: Speed up matching package sets.
+
+* unmerge: Skip the pkg_prerm and pkg_postrm spawns when neither the package
+  nor any bashrc or ebuild hook file defines them (bug #982327).
+
+  Top-level bashrc code therefore no longer runs for those phases of such
+  packages.
+
+* vartree: Skip preserve-libs linkmap rebuild when it is unnecessary
+  (bug #772353).
+
+  This improves merge time performance.
+
+* vartree: Use an index for package ownership lookups for paths.
+
+Bug fixes:
+
+* bin: Explicitly die on sandbox violations for cleaner diagnostics
+  (bug #984136).
+
+* bintree: Fix a performance regression caused by needlessly extracting metadata
+  from binary packages built without user patches (bug #984255).
+
+* ChangedDepsSet: Recognise IDEPEND.
+
+* config: Fix a defective comparison that prevented setcpv() from returning
+  early where nothing had changed (bug #986023).
+
+* config: Restore the warnings import, the absence of which caused deprecation
+  warnings to raise NameError instead.
+
+* depclean: Restore the cursor when interrupted while calculating
+  dependencies.
+
+* depgraph: Don't let a || ( ) choice satisfied by the installed package block
+  a slot operator update, which kept dev-libs/openssl-4 from being pulled in
+  because of the || ( openssl-compat:3 openssl:0/3 ) dependency of
+  x11-drivers/nvidia-drivers (bug #984929).
+
+* depgraph: Fix "AttributeError: 'vardbapi' object has no attribute 'bintree'"
+  with --quickpkg-direct (bug #986429).
+
+* depgraph: Reliably trigger rebuilds when the same dependency is in both DEPEND
+  and BDEPEND across different roots.
+
+* docompress, dostrip: Preserve trailing newline characters in pathnames.
+
+* dolib: Overwrite existing destination files when installing symbolic links, as
+  required by PMS. Preserve trailing newline characters in link targets.
+
+* dosym: Correct relative targets for pathnames containing pattern
+  metacharacters.
+
+* dosym: Preserve trailing newline characters in target and link pathnames.
+
+* Drop some more old repoman references (bug #914301).
+
+* ebuild.sh: Prevent the pre_source_sandbox() function from leaking into the
+  saved ebuild environment, as it has done since portage-3.0.82.
+
+* ebuild.sh: Reset IFS after sourcing the ebuild, in case the ebuild changed
+  it in the global scope.
+
+* EbuildExecuter: Prevent src phases from being erroneously skipped for packages
+  whose metadata cache entries lack DEFINED_PHASES.
+
+* egencache: Write IDEPEND on line 18 of the legacy metadata/cache format, as
+  PMS requires. It was written on line 10, which moved every following key,
+  including EAPI, down by one line. Caches written by portage-3.0.39 and later
+  are misread by this version, and vice versa. Repositories that publish
+  metadata/cache must run egencache --update once after upgrading; switching
+  to cache-formats = md5-dict avoids the problem entirely.
+
+* einstalldocs: Install the default documentation where DOCS is declared but
+  unassigned, to accord with an amendment to PMS (bug #962934).
+
+* elog: Prevent valid messages containing carriage returns from being rejected
+  as malformed (bug #984257).
+
+* emake: Preserve the COLUMNS value supplied by the ebuild when printing the
+  command line, preventing failures in the Python test suite (bug #984547).
+
+* emerge: Fix an intermittent hang during dependency calculation, which occurred
+  if a process was forked while the spinner was writing to standard output
+  (bug #987324).
+
+* env-update: Warn and skip ldconfig(8) for unrecognised operating systems
+  instead of raising UnboundLocalError (bug #984722).
+
+* estrip: Fix matching paths to strip under Prefix.
+
+* estrip: Install sources for objects excluded from stripping (bug #799260).
+
+* estrip: Make dostrip arguments effective under RESTRICT=strip (bug #697960).
+
+* fowners: Stop after failed user or group lookups in a custom root, rather than
+  proceed with an incomplete owner.
+
+* isolated-functions.sh: Prevent einfo, einfon, elog, ewarn, eqawarn and eerror
+  from treating any of their arguments as options of the echo builtin.
+
+* isolated-functions.sh: Print the diagnostic messages of failed helpers
+  verbatim where nonfatal is in effect, rather than interpret backslash-escape
+  sequences or treat arguments as options of the echo builtin.
+
+* locks: Don't release a held lock when the same process tries to take it
+  again. With parallel pkg_pretend, a second job for the same package could
+  remove ${T} while the first was still running.
+
+* man: make.conf(5), portage(5): Encourage use of ~/.netrc
+  (bug #280478, bug #983349).
+
+* output: Use os.get_terminal_size() to obtain terminal dimensions, avoiding
+  incorrect results and spurious diagnostics from stty(1) (bug #973147).
+
+* PackagePhase: Fix a performance regression caused by needlessly copying the
+  image directory prior to creating a binary package (bug #987123).
+
+* PackagePhase: Prevent hard links from being broken in binary packages created
+  with PKG_INSTALL_MASK or FEATURES=packdebug in effect, as could occur with
+  GNU coreutils 9.10 or later.
+
+* phase-functions.sh: Prevent src phases from being erroneously skipped where
+  PATCHES is an array whose first element is unset or empty, leaving its
+  patches unapplied.
+
+* QA logging: Preserve values such as -n and -e instead of interpreting them as
+  echo options.
+
+* save-ebuild-env.sh: Prevent the internal __pipestatus() function from leaking
+  into the saved ebuild environment, as it has done since portage-3.0.73.
+
+* save-ebuild-env.sh: Prevent the QA interceptor functions from leaking into the
+  saved ebuild environment, a regression introduced by portage-3.0.69.
+
+* Scheduler: Exclude binpkgs from --jobs-tmpdir-require-free-gb.
+
+* spawn: Reset inherited signal handlers in the pid-sandbox supervisor to prevent
+  spurious stty(1) diagnostics upon resizing the terminal (bug #982085).
+
+* With FEATURES="keepwork" in effect, the clean phase once again removes
+  nested empty directories from the build directory, WORKDIR excepted.
+
+Performance:
+
+* bintree: Parse the local Packages index once rather than once for each
+  binary package verified (bug #866085).
+
+* estrip: Obtain file descriptions with a single invocation of file(1).
+
+* isolated-functions.sh: The debug-print() function no longer executes chgrp(1)
+  and chmod(1) each time that it is called.
+
+* phase-functions.sh: The __ebuild_main() function no longer executes chgrp(1)
+  and chmod(1) each time that it saves the environment.
+
+* portage: Don't import asyncio when importing portage, cutting the cost of
+  the import by about 70%. Helpers run in the ebuild environment, such as
+  xattr-helper.py, start about 15 ms sooner.
+
+* resolver: Cache slot operator update probe results between graph changes.
+  PORTAGE_SHOW_LRU_CACHE_INFO also reports their hit ratios.
+
+* Scheduler: Don't let binary package jobs hold back merges with
+  FEATURES="merge-wait", and hold back a system package only while a running
+  job can see it. Installing binary packages, especially into a separate
+  ROOT, no longer alternates between running jobs and running merges
+  (bug #866085).
+
+Cleanups:
+
+* cache: Remove the defunct sql_template module, unused since 2006.
+
+* cache: Remove the get_matches() method, which has never worked.
+
+* isolated-functions.sh: Drop the RC_ENDCOL, LAST_E_CMD and LAST_E_LEN
+  variables, which served a defunct method of positioning the eend indicator.
+
+* man: Misc copyediting and formatting fixes.
+
+* phase-helpers.sh: Have a single function expand PATCHES, DOCS and HTML_DOCS.
+  Scalar values of DOCS and HTML_DOCS are now split irrespective of the
+  prevailing value of IFS, and associative arrays are ignored.
+
+* save-ebuild-env.sh: Stop duplicating the name of every function that portage
+  defines. Instead, have ebuild.sh record the functions that are declared.
+
+* Specify the -v option wherever the unset builtin is used to unset a variable,
+  so that it can never unset a function by the same name instead.
+
 portage-3.0.83 (2026-10-11)
 --------------
 

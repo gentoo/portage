@@ -1,2 +1,0 @@
-resolver: Cache slot operator update probe results between graph changes.
-PORTAGE_SHOW_LRU_CACHE_INFO also reports their hit ratios.

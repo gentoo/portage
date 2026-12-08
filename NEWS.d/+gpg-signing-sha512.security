@@ -1,2 +1,0 @@
-make.globals: Use SHA512 as the digest algorithm in
-PORTAGE_GPG_SIGNING_COMMAND.

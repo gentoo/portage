@@ -1,2 +1,0 @@
-ebuild.sh: Reset IFS after sourcing the ebuild, in case the ebuild changed
-it in the global scope.
