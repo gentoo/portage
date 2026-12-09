@@ -1,0 +1,3 @@
+test_copyfile.py: The testCopyFileSparse() test no longer fails where the copy
+consumes fewer blocks than its source, as can happen on an XFS filesystem with
+reflink support.

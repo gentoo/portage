@@ -68,10 +68,11 @@ class CopyFileSparseTestCase(TestCase):
 
             self.assertEqual(src_stat.st_size, dest_stat.st_size)
 
-            # If sparse blocks were preserved, then both files should
-            # consume the same number of blocks.
-            # This is expected to fail when sparse copy is not implemented.
-            if src_stat.st_blocks != dest_stat.st_blocks:
+            # If the holes were preserved, then the copy should not consume
+            # more blocks than the source, though it may consume fewer. On XFS,
+            # for instance, the source can retain preallocated blocks that the
+            # FICLONE ioctl does not share (bug #988131).
+            if dest_stat.st_blocks > src_stat.st_blocks:
                 if fastcopy_success:
                     pytest.fail(reason="sparse copy failed with _fastcopy")
                 pytest.xfail(reason="sparse copy is not implemented")
