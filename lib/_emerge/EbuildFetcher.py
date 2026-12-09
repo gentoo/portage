@@ -450,11 +450,11 @@ class _EbuildFetcherProcess(ForkProcess):
         if msg:
             self.scheduler.output(msg, log_path=self.logfile)
 
-    def _proc_join_done(self, proc, future):
+    def _async_waitpid_cb(self, future):
         """
-        Extend _proc_join_done to emit an eerror message for fetch failure.
+        Extend _async_waitpid_cb to emit an eerror message for fetch failure.
         """
-        if not self.prefetch and not future.cancelled() and proc.exitcode != os.EX_OK:
+        if not self.prefetch and future.result() != os.EX_OK:
             msg_lines = []
             msg = f"Fetch failed for '{self.pkg.cpv}'"
             if self.logfile is not None:
@@ -463,4 +463,4 @@ class _EbuildFetcherProcess(ForkProcess):
             if self.logfile is not None:
                 msg_lines.append(f" '{self.logfile}'")
             self._eerror(msg_lines)
-        super()._proc_join_done(proc, future)
+        super()._async_waitpid_cb(future)

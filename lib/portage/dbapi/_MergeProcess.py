@@ -39,6 +39,7 @@ class MergeProcess(ForkProcess):
         "pkgloc",
         "postinst_failure",
         "prev_mtimes",
+        "replaced_unmerge_failure",
         "settings",
         "treetype",
         "unmerge",
@@ -285,17 +286,26 @@ class MergeProcess(ForkProcess):
             )
         return rval
 
-    def _proc_join_done(self, proc, future):
+    def _async_waitpid_cb(self, future):
         """
-        Extend _proc_join_done to react to RETURNCODE_POSTINST_FAILURE.
+        Extend _async_waitpid_cb to react to RETURNCODE_POSTINST_FAILURE,
+        RETURNCODE_REPLACED_UNMERGE_FAILURE and their combination.
         """
-        if (
-            not future.cancelled()
-            and proc.exitcode == portage.const.RETURNCODE_POSTINST_FAILURE
+        returncode = future.result()
+        if returncode == portage.const.RETURNCODE_POSTINST_FAILURE:
+            self.postinst_failure = True
+        elif returncode == portage.const.RETURNCODE_REPLACED_UNMERGE_FAILURE:
+            self.replaced_unmerge_failure = True
+        elif (
+            returncode == portage.const.RETURNCODE_POSTINST_AND_REPLACED_UNMERGE_FAILURE
         ):
             self.postinst_failure = True
-            self.returncode = os.EX_OK
-        super()._proc_join_done(proc, future)
+            self.replaced_unmerge_failure = True
+        else:
+            super()._async_waitpid_cb(future)
+            return
+        self.returncode = os.EX_OK
+        self._async_wait()
 
     def _unregister(self):
         """

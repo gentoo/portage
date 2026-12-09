@@ -1498,6 +1498,7 @@ class KeepGoingTeardownTestCase(TestCase):
             pkg=["dev-libs", "foo-1"],
             returncode=1,
             postinst_failure=False,
+            replaced_unmerge_failure=False,
             build_log=None,
         )
 
