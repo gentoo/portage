@@ -212,7 +212,7 @@ class Socks5Server:
             finally:
                 parent_task.cancel()
         except (OSError, asyncio.CancelledError):
-            return
+            pass
 
 
 async def run_socks5_server(socket_path):
