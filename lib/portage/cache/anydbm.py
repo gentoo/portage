@@ -109,7 +109,7 @@ class database(fs_template.FsBased):
         self.__dict__.update(state)
         self.__db = dbm.open(self._db_path, self._open_mode(), self._perms)
 
-    def iteritems(self):
+    def items(self):
         # dbm doesn't implement items()
         for k in self.__db.keys():
             yield (k, self[k])
@@ -143,6 +143,3 @@ class database(fs_template.FsBased):
                 db.sync()
         finally:
             db.close()
-
-    # TODO: do we need iteritems()?
-    items = iteritems

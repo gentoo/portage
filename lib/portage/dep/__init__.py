@@ -2453,7 +2453,7 @@ class ExtendedAtomDict(portage.cache.mappings.MutableMapping):
         yield from self._normal
         yield from self._extended
 
-    def iteritems(self):
+    def items(self):
         try:
             yield from self._normal.items()
             yield from self._extended.items()
@@ -2466,7 +2466,6 @@ class ExtendedAtomDict(portage.cache.mappings.MutableMapping):
         return self._normal.__delitem__(cp)
 
     keys = __iter__
-    items = iteritems
 
     def __len__(self):
         return len(self._normal) + len(self._extended)

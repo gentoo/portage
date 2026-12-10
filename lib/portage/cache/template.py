@@ -175,10 +175,7 @@ class database:
     def has_key(self, cpv):
         return cpv in self
 
-    def iterkeys(self):
-        return iter(self)
-
-    def iteritems(self):
+    def items(self):
         for x in self:
             yield (x, self[x])
 
@@ -259,8 +256,6 @@ class database:
     def keys(self):
         return iter(self)
 
-    items = iteritems
-
 
 _keysorter = operator.itemgetter(0)
 
@@ -272,7 +267,7 @@ def serialize_eclasses(eclass_dict, chf_type="mtime", paths=True):
 	isn't currently written, but the capability to read it is already built
 	in.
 	return "\t".join(["%s\t%s" % (k, str(v)) \
-		for k, v in eclass_dict.iteritems()])
+		for k, v in eclass_dict.items()])
 	"""
     if not eclass_dict:
         return ""
