@@ -125,8 +125,7 @@ class MutableMapping(Mapping):
             for k, v in other.items():
                 self[k] = v
         elif hasattr(other, "keys"):
-            # Use getattr to avoid interference from 2to3.
-            for k, v in getattr(other, "items")():
+            for k in other.keys():
                 self[k] = other[k]
         else:
             for k, v in other:
@@ -398,7 +397,7 @@ class _SlotDict:
 
     def popitem(self):
         try:
-            k, v = self.iteritems().next()
+            k, v = next(self.iteritems())
         except StopIteration:
             raise KeyError("container is empty")
         del self[k]
