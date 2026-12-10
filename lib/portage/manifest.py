@@ -18,7 +18,6 @@ from portage.exception import (
     PortageException,
     PortagePackageException,
 )
-from portage.localization import _
 
 _manifest_re = re.compile(
     r"^(" + "|".join(MANIFEST2_IDENTIFIERS) + r") (\S+)( \d+( \S+ \S+)+)$", re.UNICODE
@@ -284,9 +283,7 @@ class Manifest:
         for needed_hashes, its_type, its_file in manifest_data:
             if needed_hashes:
                 raise MissingParameter(
-                    _(
-                        f"Missing {' '.join(needed_hashes)} checksum(s): {its_type} {its_file}"
-                    )
+                    f"Missing {' '.join(needed_hashes)} checksum(s): {its_type} {its_file}"
                 )
 
     def write(self, sign=False, force=False):
@@ -573,10 +570,10 @@ class Manifest:
         ps = _pkgsplit(pf)
         cpv = f"{cat}/{pf}"
         if not ps:
-            raise PortagePackageException(_(f"Invalid package name: '{cpv}'"))
+            raise PortagePackageException(f"Invalid package name: '{cpv}'")
         if ps[0] != pn:
             raise PortagePackageException(
-                _(f"Package name does not match directory name: '{cpv}'")
+                f"Package name does not match directory name: '{cpv}'"
             )
         return cpv
 
@@ -686,7 +683,7 @@ class Manifest:
         except FileNotFound as e:
             if not ignoreMissing:
                 raise
-            return False, _(f"File Not Found: '{e}'")
+            return False, f"File Not Found: '{e}'"
 
     def checkCpvHashes(
         self, cpv, checkDistfiles=True, onlyDistfiles=False, checkMiscfiles=False

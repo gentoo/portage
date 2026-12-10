@@ -14,7 +14,6 @@ import portage
 from portage.data import ostype
 from portage.dbapi.vartree import vartree
 from portage.exception import ParseError
-from portage.localization import _
 from portage.package.ebuild.config import config
 from portage.process import find_binary
 from portage.util import (
@@ -304,13 +303,13 @@ def _env_update(makelinks, target_root, prev_mtimes, contents, env, writemsg_lev
             # an older package installed ON TOP of a newer version will cause ldconfig
             # to overwrite the symlinks we just made. -X means no links. After 'clean'
             # we can safely create links.
-            writemsg_level(_(f">>> Regenerating {eroot}etc/ld.so.cache...\n"))
+            writemsg_level(f">>> Regenerating {eroot}etc/ld.so.cache...\n")
             ret = subprocess.run(
                 [ldconfig, "-X", "-r", target_root], cwd="/"
             ).returncode
         elif ostype in ("FreeBSD", "DragonFly"):
             writemsg_level(
-                _(f">>> Regenerating {target_root}var/run/ld-elf.so.hints...\n")
+                f">>> Regenerating {target_root}var/run/ld-elf.so.hints...\n"
             )
             ret = subprocess.run(
                 [

@@ -17,7 +17,6 @@ from portage.dep._dnf import (
     dnf_convert as _dnf_convert,
 )
 from portage.exception import InvalidDependString, ParseError
-from portage.localization import _
 from portage.util import writemsg, writemsg_level
 from portage.util.digraph import digraph
 from portage.util.SlotObject import SlotObject
@@ -120,7 +119,7 @@ def _expand_new_virtuals(
             continue
 
         if not isinstance(x, Atom):
-            raise ParseError(_("invalid token: '%s'") % x)
+            raise ParseError(f"invalid token: '{x}'")
 
         if repoman:
             x = x._eval_qa_conditionals(use_mask, use_force)
@@ -222,12 +221,12 @@ def _expand_new_virtuals(
             pkg_kwargs["myuse"] = pkg_use_enabled(pkg)
             if edebug:
                 writemsg_level(
-                    _("Virtual Parent:      %s\n") % (pkg,),
+                    f"Virtual Parent:      {pkg}\n",
                     noiselevel=-1,
                     level=logging.DEBUG,
                 )
                 writemsg_level(
-                    _("Virtual Depstring:   %s\n") % (depstring,),
+                    f"Virtual Depstring:   {depstring}\n",
                     noiselevel=-1,
                     level=logging.DEBUG,
                 )
@@ -919,7 +918,7 @@ def dep_check(
 
     mysplit2 = dep_wordreduce(mysplit, mysettings, mydbapi, mode, use_cache=use_cache)
     if mysplit2 is None:
-        return [0, _("Invalid token")]
+        return [0, "Invalid token"]
 
     writemsg("\n\n\n", 1)
     writemsg(f"mysplit:  {mysplit}\n", 1)

@@ -11,7 +11,6 @@ from portage._sets.base import PackageSet
 from portage.dep import Atom, use_reduce
 from portage.dep._slot_operator import strip_slots
 from portage.exception import PortageKeyError
-from portage.localization import _
 from portage.versions import best, catsplit, vercmp
 
 __all__ = [
@@ -129,7 +128,7 @@ class OwnerSet(PackageSet):
 
     def singleBuilder(cls, options, settings, trees):
         if "files" not in options:
-            raise SetConfigError(_("no files given"))
+            raise SetConfigError("no files given")
 
         exclude_files = options.get("exclude-files")
         if exclude_files is not None:
@@ -221,24 +220,24 @@ class VariableSet(EverythingSet):
     def singleBuilder(cls, options, settings, trees):
         variable = options.get("variable")
         if variable is None:
-            raise SetConfigError(_("missing required attribute: 'variable'"))
+            raise SetConfigError("missing required attribute: 'variable'")
 
         includes = options.get("includes", "")
         excludes = options.get("excludes", "")
         excludes_output = options.get("excludes_output", "")
 
         if not (includes or excludes):
-            raise SetConfigError(_("no includes or excludes given"))
+            raise SetConfigError("no includes or excludes given")
 
         if excludes_output and "DEPEND" not in variable:
             raise SetConfigError(
-                _("excludes_output has no meaning unless variable is *DEPEND")
+                "excludes_output has no meaning unless variable is *DEPEND"
             )
 
         metadatadb = options.get("metadata-source", "vartree")
         if metadatadb not in trees:
             raise SetConfigError(
-                _("invalid value '%s' for option metadata-source") % metadatadb
+                f"invalid value '{metadatadb}' for option metadata-source"
             )
 
         return cls(
@@ -347,7 +346,7 @@ class UnavailableSet(EverythingSet):
         metadatadb = options.get("metadata-source", "porttree")
         if metadatadb not in trees:
             raise SetConfigError(
-                _("invalid value '%s' for option " "metadata-source") % (metadatadb,)
+                f"invalid value '{metadatadb}' for option metadata-source"
             )
 
         return cls(trees["vartree"].dbapi, metadatadb=trees[metadatadb].dbapi)
@@ -382,7 +381,7 @@ class CategorySet(PackageSet):
     def _builderGetRepository(cls, options, repositories):
         repository = options.get("repository", "porttree")
         if repository not in repositories:
-            raise SetConfigError(_("invalid repository class '%s'") % repository)
+            raise SetConfigError(f"invalid repository class '{repository}'")
         return repository
 
     _builderGetRepository = classmethod(_builderGetRepository)
@@ -394,11 +393,11 @@ class CategorySet(PackageSet):
 
     def singleBuilder(cls, options, settings, trees):
         if "category" not in options:
-            raise SetConfigError(_("no category given"))
+            raise SetConfigError("no category given")
 
         category = options["category"]
         if category not in settings.categories:
-            raise SetConfigError(_("invalid category name '%s'") % category)
+            raise SetConfigError(f"invalid category name '{category}'")
 
         repository = cls._builderGetRepository(options, trees.keys())
         visible = cls._builderGetVisible(options)
@@ -416,9 +415,7 @@ class CategorySet(PackageSet):
             categories = options["categories"].split()
             invalid = set(categories).difference(settings.categories)
             if invalid:
-                raise SetConfigError(
-                    _("invalid categories: %s") % ", ".join(list(invalid))
-                )
+                raise SetConfigError(f"invalid categories: {', '.join(list(invalid))}")
         else:
             categories = settings.categories
 
@@ -427,9 +424,7 @@ class CategorySet(PackageSet):
         name_pattern = options.get("name_pattern", "$category/*")
 
         if "$category" not in name_pattern and "${category}" not in name_pattern:
-            raise SetConfigError(
-                _("name_pattern doesn't include $category placeholder")
-            )
+            raise SetConfigError("name_pattern doesn't include $category placeholder")
 
         for cat in categories:
             myset = CategorySet(cat, trees[repository].dbapi, only_visible=visible)
@@ -468,12 +463,12 @@ class AgeSet(EverythingSet):
         mode = options.get("mode", "older")
         if str(mode).lower() not in ["newer", "older"]:
             raise SetConfigError(
-                _("invalid 'mode' value %s (use either 'newer' or 'older')") % mode
+                f"invalid 'mode' value {mode} (use either 'newer' or 'older')"
             )
         try:
             age = int(options.get("age", "7"))
         except ValueError:
-            raise SetConfigError(_("value of option 'age' is not an integer"))
+            raise SetConfigError("value of option 'age' is not an integer")
         return AgeSet(vardb=trees["vartree"].dbapi, mode=mode, age=age)
 
     singleBuilder = classmethod(singleBuilder)
@@ -507,7 +502,7 @@ class DateSet(EverythingSet):
         mode = options.get("mode", "older")
         if str(mode).lower() not in ["newer", "older"]:
             raise SetConfigError(
-                _("invalid 'mode' value %s (use either 'newer' or 'older')") % mode
+                f"invalid 'mode' value {mode} (use either 'newer' or 'older')"
             )
 
         formats = []
@@ -522,15 +517,11 @@ class DateSet(EverythingSet):
 
         if not formats:
             raise SetConfigError(
-                _(
-                    "none of these options specified: 'package', 'filestamp', 'seconds', 'date'"
-                )
+                "none of these options specified: 'package', 'filestamp', 'seconds', 'date'"
             )
         elif len(formats) > 1:
             raise SetConfigError(
-                _(
-                    "no more than one of these options is allowed: 'package', 'filestamp', 'seconds', 'date'"
-                )
+                "no more than one of these options is allowed: 'package', 'filestamp', 'seconds', 'date'"
             )
 
         setformat = formats[0]
@@ -543,21 +534,19 @@ class DateSet(EverythingSet):
                 date = int(date)
             except (KeyError, ValueError):
                 raise SetConfigError(
-                    _("cannot determine installation date of package %s") % package
+                    f"cannot determine installation date of package {package}"
                 )
         elif setformat == "filestamp":
             filestamp = options.get("filestamp")
             try:
                 date = int(os.stat(filestamp).st_mtime)
             except (OSError, ValueError):
-                raise SetConfigError(
-                    _("cannot determine 'filestamp' of '%s'") % filestamp
-                )
+                raise SetConfigError(f"cannot determine 'filestamp' of '{filestamp}'")
         elif setformat == "seconds":
             try:
                 date = int(options.get("seconds"))
             except ValueError:
-                raise SetConfigError(_("option 'seconds' must be an integer"))
+                raise SetConfigError("option 'seconds' must be an integer")
         else:
             dateopt = options.get("date")
             try:
@@ -565,8 +554,7 @@ class DateSet(EverythingSet):
                 date = int(time.mktime(time.strptime(dateopt, dateformat)))
             except ValueError:
                 raise SetConfigError(
-                    _("'date=%s' does not match 'dateformat=%s'")
-                    % (dateopt, dateformat)
+                    f"'date={dateopt}' does not match 'dateformat={dateformat}'"
                 )
         return DateSet(vardb=vardbapi, date=date, mode=mode)
 

@@ -8,7 +8,6 @@ import logging
 import os
 import pickle
 
-from portage.localization import _
 from portage.util import writemsg_level
 from portage.util.pickle import NoGlobalsUnpickler
 
@@ -123,7 +122,7 @@ class EbuildIpcDaemon(FifoIpcDaemon):
                 return
             error = f"reply truncated to {written} of {len(buf)} bytes"
         writemsg_level(
-            f"!!! EbuildIpcDaemon {_('failed to send reply')}: {error}\n",
+            f"!!! EbuildIpcDaemon failed to send reply: {error}\n",
             level=logging.ERROR,
             noiselevel=-1,
         )

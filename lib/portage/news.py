@@ -34,7 +34,6 @@ from portage.exception import (
     PermissionDenied,
     ReadOnlyFileSystem,
 )
-from portage.localization import _
 from portage.locks import lockfile, unlockfile
 from portage.output import colorize
 from portage.util import (
@@ -106,7 +105,7 @@ class NewsManager:
     def _news_dir(self, repoid: str) -> str:
         repo_path: Optional[str] = self.portdb.getRepositoryPath(repoid)
         if repo_path is None:
-            raise AssertionError(_(f"Invalid repoID: {repoid}"))
+            raise AssertionError(f"Invalid repoID: {repoid}")
         return os.path.join(repo_path, self.news_path)
 
     def updateItems(self, repoid: str) -> None:
@@ -158,7 +157,7 @@ class NewsManager:
                     if isinstance(itemid, bytes):
                         itemid = itemid.decode("utf-8", "replace")
                     writemsg_level(
-                        _("!!! Invalid encoding in news item name: '%s'\n") % itemid,
+                        f"!!! Invalid encoding in news item name: '{itemid}'\n",
                         level=logging.ERROR,
                         noiselevel=-1,
                     )
@@ -359,8 +358,8 @@ class NewsItem:
         if invalids:
             self._valid = False
             msg = [
-                _(f"Invalid news item: {self.path}"),
-                *(_(f"  line {lineno}: {line}") for lineno, line in invalids),
+                f"Invalid news item: {self.path}",
+                *(f"  line {lineno}: {line}" for lineno, line in invalids),
             ]
             writemsg_level(
                 "".join(f"!!! {x}\n" for x in msg), level=logging.ERROR, noiselevel=-1
@@ -470,9 +469,9 @@ def count_unread_news(
     if not portdb.settings.profile_path:
         # Skip news because the profile path is needed for items with profile restrictions.
         msg = [
-            _("!!! News items will not be displayed due to an invalid profile setting.")
+            "!!! News items will not be displayed due to an invalid profile setting."
             + "\n",
-            _("!!! Use eselect profile to update your profile.") + "\n",
+            "!!! Use eselect profile to update your profile." + "\n",
         ]
         for line in msg:
             writemsg_level(line, level=logging.ERROR, noiselevel=-1)

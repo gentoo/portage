@@ -17,7 +17,6 @@ import tempfile
 
 import portage
 from portage.env.loaders import KeyValuePairFileLoader
-from portage.localization import _
 from portage.util import varexpand
 from portage.util.hooks import perform_hooks
 from portage.util.path import iter_parents
@@ -120,7 +119,7 @@ def read_config(mandatory_opts):
     loader = KeyValuePairFileLoader(config_path, None)
     opts, _errors = loader.load()
     if not opts:
-        print(_(f"dispatch-conf: Error reading {config_path}; fatal"), file=sys.stderr)
+        print(f"dispatch-conf: Error reading {config_path}; fatal", file=sys.stderr)
         sys.exit(1)
 
     # Handle quote removal here, since KeyValuePairFileLoader doesn't do that.
@@ -135,9 +134,7 @@ def read_config(mandatory_opts):
                 opts["merge"] = "sdiff --suppress-common-lines --output='%s' '%s' '%s'"
             else:
                 print(
-                    _(
-                        f'dispatch-conf: Missing option "{key}" in /etc/dispatch-conf.conf; fatal'
-                    ),
+                    f'dispatch-conf: Missing option "{key}" in /etc/dispatch-conf.conf; fatal',
                     file=sys.stderr,
                 )
 
@@ -152,9 +149,7 @@ def read_config(mandatory_opts):
         os.chmod(opts["archive-dir"], 0o700)
     elif not os.path.isdir(opts["archive-dir"]):
         print(
-            _(
-                rf"""dispatch-conf: Config archive dir [{opts["archive-dir"]}] must exist; fatal"""
-            ),
+            rf"""dispatch-conf: Config archive dir [{opts["archive-dir"]}] must exist; fatal""",
             file=sys.stderr,
         )
         sys.exit(1)

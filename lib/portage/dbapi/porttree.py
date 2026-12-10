@@ -33,7 +33,6 @@ from portage.exception import (
     PortageException,
     PortageKeyError,
 )
-from portage.localization import _
 from portage.util.futures import asyncio
 from portage.util.futures.iter_completed import iter_gather
 from portage.versions import pkgsplit
@@ -577,7 +576,7 @@ class portdbapi(dbapi):
             ebuild_hash.mtime
         except FileNotFound:
             writemsg(
-                _("!!! aux_get(): ebuild for " "'%s' does not exist at:\n") % (cpv,),
+                f"!!! aux_get(): ebuild for '{cpv}' does not exist at:\n",
                 noiselevel=-1,
             )
             writemsg(f"!!!            {ebuild_path}\n", noiselevel=-1)
@@ -705,7 +704,7 @@ class portdbapi(dbapi):
 
         if not myebuild:
             writemsg(
-                "!!! aux_get(): %s\n" % _("ebuild not found for '%s'") % mycpv,
+                "!!! aux_get(): %s\n" % "ebuild not found for '%s'" % mycpv,
                 noiselevel=1,
             )
             raise PortageKeyError(mycpv)
@@ -731,7 +730,7 @@ class portdbapi(dbapi):
                 if proc.returncode != os.EX_OK:
                     if proc.returncode != 1:
                         writemsg(
-                            _(
+                            (
                                 "!!! aux_get(): metadata phase for package '%(pkg)s' failed with unexpected returncode %(returncode)s\n"
                             )
                             % {"pkg": mycpv, "returncode": proc.returncode},
@@ -963,7 +962,7 @@ class portdbapi(dbapi):
         # returns a filename:size dictionary of remaining downloads
         myebuild, mytree = self.findname2(mypkg, myrepo=myrepo)
         if myebuild is None:
-            raise AssertionError(_("ebuild not found for '%s'") % mypkg)
+            raise AssertionError(f"ebuild not found for '{mypkg}'")
         pkgdir = os.path.dirname(myebuild)
         mf = self.repositories.get_repo_for_location(
             os.path.dirname(os.path.dirname(pkgdir))
@@ -971,7 +970,7 @@ class portdbapi(dbapi):
         checksums = mf.getDigests()
         if not checksums:
             if debug:
-                writemsg(_("[empty/missing/bad digest]: %s\n") % (mypkg,))
+                writemsg(f"[empty/missing/bad digest]: {mypkg}\n")
             return {}
         filesdict = {}
         myfiles = self.getFetchMap(
@@ -984,10 +983,7 @@ class portdbapi(dbapi):
                 fetch_size = int(checksums[myfile]["size"])
             except (KeyError, ValueError):
                 if debug:
-                    writemsg(
-                        _("[bad digest]: missing %(file)s for %(pkg)s\n")
-                        % {"file": myfile, "pkg": mypkg}
-                    )
+                    writemsg(f"[bad digest]: missing {myfile} for {mypkg}\n")
                 continue
             file_path = os.path.join(self.settings["DISTDIR"], myfile)
             mystat = None
@@ -1055,7 +1051,7 @@ class portdbapi(dbapi):
         myfiles = self.getFetchMap(mypkg, useflags=useflags, mytree=mytree)
         myebuild = self.findname(mypkg, myrepo=myrepo)
         if myebuild is None:
-            raise AssertionError(_("ebuild not found for '%s'") % mypkg)
+            raise AssertionError(f"ebuild not found for '{mypkg}'")
         pkgdir = os.path.dirname(myebuild)
         mf = self.repositories.get_repo_for_location(
             os.path.dirname(os.path.dirname(pkgdir))
@@ -1067,7 +1063,7 @@ class portdbapi(dbapi):
         for x in myfiles:
             if not mysums or x not in mysums:
                 ok = False
-                reason = _("digest missing")
+                reason = "digest missing"
             else:
                 try:
                     ok, reason = portage.checksum.verify_all(
@@ -1075,7 +1071,7 @@ class portdbapi(dbapi):
                     )
                 except FileNotFound as e:
                     ok = False
-                    reason = _("File Not Found: '%s'") % (e,)
+                    reason = f"File Not Found: '{e}'"
             if not ok:
                 failures[x] = reason
         if failures:
@@ -1191,22 +1187,20 @@ class portdbapi(dbapi):
                     ps = pkgsplit(pf)
                     if not ps:
                         writemsg(
-                            _("\nInvalid ebuild name: %s\n")
-                            % os.path.join(oroot, mycp, x),
+                            f"\nInvalid ebuild name: {os.path.join(oroot, mycp, x)}\n",
                             noiselevel=-1,
                         )
                         continue
                     if ps[0] != mysplit[1]:
                         writemsg(
-                            _("\nInvalid ebuild name: %s\n")
-                            % os.path.join(oroot, mycp, x),
+                            f"\nInvalid ebuild name: {os.path.join(oroot, mycp, x)}\n",
                             noiselevel=-1,
                         )
                         continue
                     ver_match = ver_regexp.match("-".join(ps[1:]))
                     if ver_match is None or not ver_match.groups():
                         writemsg(
-                            _("\nInvalid ebuild version: %s\n")
+                            "\nInvalid ebuild version: %s\n"
                             % os.path.join(oroot, mycp, x),
                             noiselevel=-1,
                         )
@@ -1216,7 +1210,7 @@ class portdbapi(dbapi):
                     )
         if invalid_category and mylist:
             writemsg(
-                _(
+                (
                     "\n!!! '%s' has a category that is not listed in "
                     "%setc/portage/categories\n"
                 )

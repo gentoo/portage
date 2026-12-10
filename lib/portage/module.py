@@ -5,7 +5,6 @@ import os
 
 from portage.cache.mappings import ProtectedDict
 from portage.exception import PortageException
-from portage.localization import _
 from portage.util import writemsg
 
 
@@ -55,11 +54,9 @@ class Module:
             except KeyError:
                 kid["module_name"] = ".".join([mod_name, self.name])
                 writemsg(
-                    _(
-                        f"{self.name} module's module_spec is old, missing attribute: "
-                        "'sourcefile'.  Backward compatibility may be "
-                        f"removed in the future.\nFile: {self._module.__file__}\n"
-                    )
+                    f"{self.name} module's module_spec is old, missing attribute: "
+                    "'sourcefile'.  Backward compatibility may be "
+                    f"removed in the future.\nFile: {self._module.__file__}\n"
                 )
             kid["is_imported"] = False
             self.kids[kidname] = kid
