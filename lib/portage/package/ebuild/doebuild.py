@@ -362,10 +362,10 @@ def _doebuild_path(settings, eapi=None):
     for x in portage_bin_path:
         path.append(os.path.join(x, "ebuild-helpers"))
 
-    # If PATH is set in env.d, ignore PATH from the calling environment.
-    # This allows packages to update our PATH as they get installed.
-    if "PATH" in settings.configdict["env.d"]:
-        settings.configdict["env"].pop("PATH", None)
+    # Ignore PATH from the calling environment and use the one from
+    # configuration, normally env.d. This lets packages update PATH as they
+    # get installed, and keeps entries such as ~/bin or "." out of phases.
+    settings.configdict["env"].pop("PATH", None)
 
     if "PATH" in settings:
         pathset = set(path)
