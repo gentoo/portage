@@ -8,6 +8,7 @@ py.install_sources(
 )
 
 subdir('bin')
+subdir('cache')
 subdir('dbapi')
 subdir('dep')
 subdir('ebuild')

@@ -217,14 +217,8 @@ class database:
         return self.has_key(cpv)
 
     def __iter__(self):
-        """This method should always be overridden.  It is provided only for
-        backward compatibility with modules that override iterkeys instead.  It
-        will automatically raise a NotImplementedError if iterkeys has not been
-        overridden."""
-        if self.iterkeys is database.iterkeys:
-            # prevent a possible recursive loop
-            raise NotImplementedError(self)
-        return iter(self.keys())
+        """This method should always be overridden."""
+        raise NotImplementedError(self)
 
     def get(self, k, x=None):
         try:
@@ -262,7 +256,9 @@ class database:
             entry["_eclasses_"] = update
         return True
 
-    keys = __iter__
+    def keys(self):
+        return iter(self)
+
     items = iteritems
 
 
