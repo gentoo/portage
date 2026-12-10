@@ -1,0 +1,2 @@
+isolated-functions.sh: Restore the __repo_attr() function, the removal of
+which by portage-3.0.84 broke the app-portage/emerge-delta-webrsync package.

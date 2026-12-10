@@ -583,6 +583,17 @@ __get_repo_attrs() {
 	wait "$!"
 }
 
+# __repo_attr <section> <key>
+#
+# Prints the value of the specified key of the named section, or an empty line
+# if there is no such key, provided that PORTAGE_REPOSITORIES can be parsed.
+# This function is deprecated in favour of __get_repo_attrs(), existing only
+# for the benefit of the app-portage/emerge-delta-webrsync package.
+__repo_attr() {
+	local -a REPLY
+	__get_repo_attrs "$1" "$2" && printf '%s\n' "${REPLY[0]}"
+}
+
 # __eqaquote <string>
 #
 # Assigns REPLY the value of the first parameter, with <backslash>,
