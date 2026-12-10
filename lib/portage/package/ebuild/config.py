@@ -3301,10 +3301,7 @@ class config:
             keys.update(d)
         return iter(keys)
 
-    def iterkeys(self):
-        return iter(self)
-
-    def iteritems(self):
+    def items(self):
         for k in self:
             yield (k, self._getitem(k))
 
@@ -3349,7 +3346,7 @@ class config:
                 filter_calling_env = True
 
         environ_whitelist = self._environ_whitelist
-        for x, myvalue in self.iteritems():
+        for x, myvalue in self.items():
             if x in environ_filter:
                 continue
             if not isinstance(myvalue, str):
@@ -3520,4 +3517,3 @@ class config:
         return self._selinux_enabled
 
     keys = __iter__
-    items = iteritems

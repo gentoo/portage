@@ -38,14 +38,11 @@ class Mapping:
             return False
         return True
 
-    def iteritems(self):
+    def items(self):
         for k in self:
             yield (k, self[k])
 
-    def iterkeys(self):
-        return self.__iter__()
-
-    def itervalues(self):
+    def values(self):
         for _, v in self.items():
             yield v
 
@@ -61,10 +58,7 @@ class Mapping:
     def __len__(self):
         return len(list(self))
 
-    # TODO: do we need to keep iter*?
-    items = iteritems
     keys = __iter__
-    values = itervalues
 
 
 class MutableMapping(Mapping):
@@ -117,11 +111,7 @@ class MutableMapping(Mapping):
             other = args[0]
         if other is None:
             pass
-        elif hasattr(other, "iteritems"):
-            for k, v in getattr(other, "iteritems")():
-                self[k] = v
         elif hasattr(other, "items"):
-            # Use getattr to avoid interference from 2to3.
             for k, v in other.items():
                 self[k] = v
         elif hasattr(other, "keys"):
@@ -302,16 +292,16 @@ class _SlotDict:
         return dict(self) == dict(other)
 
     def __iter__(self):
-        for k, v in self.iteritems():
+        for k, v in self.items():
             yield k
 
     def __len__(self):
         l = 0
-        for i in self.iteritems():
+        for i in self.items():
             l += 1
         return l
 
-    def iteritems(self):
+    def items(self):
         prefix = self._prefix
         for k in self.allowed_keys:
             try:
@@ -319,8 +309,8 @@ class _SlotDict:
             except AttributeError:
                 pass
 
-    def itervalues(self):
-        for k, v in self.iteritems():
+    def values(self):
+        for k, v in self.items():
             yield v
 
     def __delitem__(self, k):
@@ -349,12 +339,7 @@ class _SlotDict:
             other = args[0]
         if other is None:
             pass
-        elif hasattr(other, "iteritems"):
-            # Use getattr to avoid interference from 2to3.
-            for k, v in other.iteritems():
-                self[k] = v
         elif hasattr(other, "items"):
-            # Use getattr to avoid interference from 2to3.
             for k, v in other.items():
                 self[k] = v
         elif hasattr(other, "keys"):
@@ -397,7 +382,7 @@ class _SlotDict:
 
     def popitem(self):
         try:
-            k, v = next(self.iteritems())
+            k, v = next(self.items())
         except StopIteration:
             raise KeyError("container is empty")
         del self[k]
@@ -416,14 +401,12 @@ class _SlotDict:
                 pass
 
     def __str__(self):
-        return str(dict(self.iteritems()))
+        return str(dict(self.items()))
 
     def __repr__(self):
-        return repr(dict(self.iteritems()))
+        return repr(dict(self.items()))
 
-    items = iteritems
     keys = __iter__
-    values = itervalues
 
 
 class _PickledSlotDict(_SlotDict):
