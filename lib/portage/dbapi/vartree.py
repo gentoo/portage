@@ -148,12 +148,11 @@ def _read_metadata_file(path, dir_st=None):
 
     Other lines beginning with '#' are ignored.
     """
-    from portage import _encodings
 
     result = {}
     version = None
     dir_mtime = None
-    with open(path, encoding=_encodings["repo.content"], errors="replace") as f:
+    with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             line = line.rstrip("\n")
             if line.startswith("#"):
@@ -201,10 +200,9 @@ def _stamp_metadata_file(dbdir):
     must call it afterwards, or it will stamp an mtime its own later change
     invalidates.
     """
-    from portage import _encodings
 
     path = os.path.join(dbdir, _METADATA_FILE)
-    with open(path, mode="a", encoding=_encodings["repo.content"]) as f:
+    with open(path, mode="a", encoding="utf-8") as f:
         f.write(f"{_METADATA_DIR_MTIME_PREFIX}{os.stat(dbdir).st_mtime_ns}\n")
 
 
@@ -221,13 +219,12 @@ def _write_metadata_file(dbdir, data, stamp=True):
     does, the file lacks "#dir_mtime=" and the reader rejects it, so an
     interrupted sequence falls back rather than serving a stale snapshot.
     """
-    from portage import _encodings
     from portage.util import write_atomic
 
     path = os.path.join(dbdir, _METADATA_FILE)
     content = f"{_METADATA_FORMAT_PREFIX}{_METADATA_FILE_FORMAT_VERSION}\n"
     content += "".join(f"{k}={' '.join(v.split())}\n" for k, v in sorted(data.items()))
-    write_atomic(path, content, mode="w", encoding=_encodings["repo.content"])
+    write_atomic(path, content, mode="w", encoding="utf-8")
     if stamp:
         _stamp_metadata_file(dbdir)
 
@@ -251,7 +248,6 @@ def _consolidate_to_metadata_file(dbdir, delete_individual=False):
     That shortcut does not apply to delete_individual, which has work left
     whenever the per-field files are still present.
     """
-    from portage import _encodings
 
     if not delete_individual:
         try:
@@ -267,9 +263,7 @@ def _consolidate_to_metadata_file(dbdir, delete_individual=False):
             continue
         fpath = os.path.join(dbdir, fname)
         try:
-            with open(
-                fpath, encoding=_encodings["repo.content"], errors="replace"
-            ) as f:
+            with open(fpath, encoding="utf-8", errors="replace") as f:
                 # Normalize whitespace to match what _aux_get previously did
                 # for single-line fields via " ".join(myd.split()).
                 data[fname] = " ".join(f.read().split())
@@ -307,7 +301,6 @@ def _explode_metadata_file(dbdir):
     Returns the sorted list of field names restored. Raises PortageException
     if the metadata file cannot be safely removed.
     """
-    from portage import _encodings
     from portage.exception import PortageException
 
     path = os.path.join(dbdir, _METADATA_FILE)
@@ -317,7 +310,7 @@ def _explode_metadata_file(dbdir):
     # fields the validated read below also vouches for.
     claimed = {}
     try:
-        with open(path, encoding=_encodings["repo.content"], errors="replace") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 line = line.rstrip("\n")
                 if line.startswith("#") or "=" not in line:
@@ -340,7 +333,7 @@ def _explode_metadata_file(dbdir):
             with open(
                 os.path.join(dbdir, fname),
                 mode="w",
-                encoding=_encodings["repo.content"],
+                encoding="utf-8",
             ) as f:
                 f.write(f"{trusted.get(fname, '')}\n")
 
