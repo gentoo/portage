@@ -1,0 +1,3 @@
+doebuild: Ebuild phases no longer fall back to the caller's PATH when
+profile.env does not set PATH. emerge and ebuild warn at startup if it is
+missing. Gentoo and Prefix systems already set it in env.d.
