@@ -53,7 +53,6 @@ from portage.exception import (
     PortagePackageException,
     SignatureException,
 )
-from portage.localization import _
 from portage.output import colorize
 from portage.package.ebuild.profile_iuse import iter_iuse_vars
 from portage.sync.revision_history import get_repo_revision_history
@@ -705,7 +704,7 @@ class binarytree:
 
             if (mynewpkg != myoldpkg) and self.dbapi.cpv_exists(mynewcpv):
                 writemsg(
-                    _("!!! Cannot update binary: Destination exists.\n"), noiselevel=-1
+                    "!!! Cannot update binary: Destination exists.\n", noiselevel=-1
                 )
                 writemsg("!!! " + mycpv + " -> " + mynewcpv + "\n", noiselevel=-1)
                 continue
@@ -714,18 +713,16 @@ class binarytree:
             try:
                 os.stat(binpkg_path)
             except FileNotFoundError:
-                writemsg(_("!!! File not found: %s\n") % binpkg_path, noiselevel=-1)
+                writemsg(f"!!! File not found: {binpkg_path}\n", noiselevel=-1)
                 continue
             except OSError as oe:
                 writemsg(
-                    _("!!! File os error (path %s): %s\n") % (binpkg_path, oe),
+                    f"!!! File os error (path {binpkg_path}): {oe}\n",
                     noiselevel=-1,
                 )
                 continue
             if not os.access(binpkg_path, os.W_OK):
-                writemsg(
-                    _("!!! Cannot update readonly binary: %s\n") % mycpv, noiselevel=-1
-                )
+                writemsg(f"!!! Cannot update readonly binary: {mycpv}\n", noiselevel=-1)
                 continue
 
             binpkg_format = get_binpkg_format(binpkg_path)
@@ -969,10 +966,8 @@ class binarytree:
                 self._binrepos_conf = BinRepoConfigLoader(config_paths, self.settings)
                 if not self._binrepos_conf:
                     writemsg(
-                        _(
-                            "!!! binrepos.conf is missing (or PORTAGE_BINHOST is unset), "
-                            "but use is requested.\n"
-                        ),
+                        "!!! binrepos.conf is missing (or PORTAGE_BINHOST is unset), "
+                        "but use is requested.\n",
                         noiselevel=-1,
                     )
                 else:
@@ -1133,7 +1128,7 @@ class binarytree:
                     if not os.access(full_path, os.R_OK):
                         if invalid_errors:
                             writemsg(
-                                _(
+                                (
                                     "!!! Permission denied to read "
                                     "binary package: '%s'\n"
                                 )
@@ -1192,7 +1187,7 @@ class binarytree:
                         # old-style or corrupt package
                         if invalid_errors:
                             writemsg(
-                                _("\n!!! Invalid binary package: '%s'\n") % full_path,
+                                f"\n!!! Invalid binary package: '{full_path}'\n",
                                 noiselevel=-1,
                             )
                         missing_keys = []
@@ -1207,15 +1202,13 @@ class binarytree:
                             if missing_keys:
                                 missing_keys.sort()
                                 msg.append(
-                                    _("Missing metadata key(s): %s.")
+                                    "Missing metadata key(s): %s."
                                     % ", ".join(missing_keys)
                                 )
                         if invalid_errors:
                             msg.append(
-                                _(
-                                    " This binary package is not "
-                                    "recoverable and should be deleted."
-                                )
+                                " This binary package is not "
+                                "recoverable and should be deleted."
                             )
                             for line in textwrap.wrap("".join(msg), 72):
                                 writemsg(f"!!! {line}\n", noiselevel=-1)
@@ -1248,8 +1241,7 @@ class binarytree:
                         invalid_name = True
                     if invalid_name:
                         writemsg(
-                            _("\n!!! Binary package name is " "invalid: '%s'\n")
-                            % full_path,
+                            f"\n!!! Binary package name is invalid: '{full_path}'\n",
                             noiselevel=-1,
                         )
                         continue
@@ -1259,8 +1251,8 @@ class binarytree:
                             build_id = int(pkg_metadata["BUILD_ID"])
                         except ValueError:
                             writemsg(
-                                _("!!! Binary package has " "invalid BUILD_ID: '%s'\n")
-                                % full_path,
+                                "!!! Binary package has "
+                                "invalid BUILD_ID: '%s'\n" % full_path,
                                 noiselevel=-1,
                             )
                             continue
@@ -1281,7 +1273,7 @@ class binarytree:
                     mycpv = mycat + "/" + mypkg
                     if not self.dbapi._category_re.match(mycat):
                         writemsg(
-                            _(
+                            (
                                 "!!! Binary package has an "
                                 "unrecognized category: '%s'\n"
                             )
@@ -1289,7 +1281,7 @@ class binarytree:
                             noiselevel=-1,
                         )
                         writemsg(
-                            _(
+                            (
                                 "!!! '%s' has a category that is not"
                                 " listed in %setc/portage/categories\n"
                             )
@@ -1335,8 +1327,7 @@ class binarytree:
                         self._eval_use_flags(mycpv, d)
                     except portage.exception.InvalidDependString:
                         writemsg(
-                            _("!!! Invalid binary package: '%s'\n")
-                            % self.getname(mycpv),
+                            f"!!! Invalid binary package: '{self.getname(mycpv)}'\n",
                             noiselevel=-1,
                         )
                         self.dbapi.cpv_remove(mycpv)
@@ -1370,7 +1361,7 @@ class binarytree:
             ret = subprocess.run(portage_trust_helper)
         except FileNotFoundError:
             writemsg(
-                _(
+                (
                     "\n!!! Portage trust helper %s for binary packages not found\n!!! Continuing, but did you install app-portage/getuto?\n"
                 )
                 % portage_trust_helper,
@@ -1726,7 +1717,7 @@ class binarytree:
                         # no timestamp in the header, something's wrong
                         pkgindex = None
                         writemsg(
-                            _(
+                            (
                                 "\n\n!!! [%s] Binhost package index "
                                 " has no TIMESTAMP field.\n"
                             )
@@ -1736,7 +1727,7 @@ class binarytree:
                     else:
                         if not self._pkgindex_version_supported(rmt_idx):
                             writemsg(
-                                _(
+                                (
                                     "\n\n!!! [%s] Binhost package index version"
                                     " is not supported: '%s'\n"
                                 )
@@ -1765,7 +1756,7 @@ class binarytree:
                             "\n\n!!! [%s] %s\n"
                             % (
                                 binrepo_name,
-                                _("Timed out while closing connection to binhost"),
+                                "Timed out while closing connection to binhost",
                             ),
                             noiselevel=-1,
                         )
@@ -1788,22 +1779,22 @@ class binarytree:
             if getbinpkg_refresh or repo.frozen:
                 extra_info = exc.extra_info if verbose else ""
                 writemsg(
-                    _("[%s] Local copy of remote index is %s and will be used%s.\n")
+                    "[%s] Local copy of remote index is %s and will be used%s.\n"
                     % (binrepo_name, exc.desc, extra_info),
                 )
         except OSError as err:
             # This includes URLError which is raised for SSL
             # certificate errors when PEP 476 is supported.
             writemsg(
-                _("\n\n!!! [%s] Error fetching binhost package" " info from '%s'\n")
-                % (binrepo_name, _hide_url_passwd(base_url))
+                "\n\n!!! [%s] Error fetching binhost package"
+                " info from '%s'\n" % (binrepo_name, _hide_url_passwd(base_url))
             )
             error_msg = str(err)
             writemsg(f"!!! [{binrepo_name}] {error_msg}\n\n")
             del err
             if pretend:
                 writemsg(
-                    _(
+                    (
                         "[%s] Local copy of unavailable remote index will be "
                         "used due to --pretend\n"
                     )
@@ -1983,7 +1974,7 @@ class binarytree:
         except portage.exception.InvalidDependString:
             invalid_depend = True
         if invalid_depend or not metadata.get("SLOT"):
-            writemsg(_("!!! Invalid binary package: '%s'\n") % full_path, noiselevel=-1)
+            writemsg(f"!!! Invalid binary package: '{full_path}'\n", noiselevel=-1)
             return
 
         fetched = False
@@ -2815,9 +2806,7 @@ class binarytree:
 
             resume = True
             writemsg(
-                _(
-                    "Resuming download of this tbz2, but it is possible that it is corrupt.\n"
-                ),
+                "Resuming download of this tbz2, but it is possible that it is corrupt.\n",
                 noiselevel=-1,
             )
 
@@ -2923,8 +2912,7 @@ class binarytree:
                 digests["size"] = int(metadata["SIZE"])
             except ValueError:
                 writemsg(
-                    _("!!! Malformed SIZE attribute in remote " "metadata for '%s'\n")
-                    % cpv
+                    f"!!! Malformed SIZE attribute in remote metadata for '{cpv}'\n"
                 )
 
         return digests

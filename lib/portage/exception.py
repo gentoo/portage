@@ -3,8 +3,6 @@
 
 import signal
 
-from portage.localization import _
-
 
 class PortageException(Exception):
     """General superclass for portage exceptions"""
@@ -224,7 +222,7 @@ class UnsupportedAPIException(PortagePackageException):
         if not isinstance(eapi, str):
             eapi = str(eapi)
         eapi = eapi.lstrip("-")
-        msg = _(
+        msg = (
             f"Unable to do any operations on '{self.cpv}', since "
             "its EAPI is higher than this portage version's. Please upgrade"
             f" to a portage version that supports EAPI '{eapi}'."

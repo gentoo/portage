@@ -5,7 +5,6 @@
 import sys
 
 from portage.const import EBUILD_PHASES
-from portage.localization import _
 from portage.output import EOutput, colorize
 
 _items = []
@@ -53,14 +52,13 @@ def _finalize():
         print()
 
         if root == "/":
-            printer.einfo(_("Messages for package %s:") % colorize(color, key))
+            printer.einfo(f"Messages for package {colorize(color, key)}:")
         else:
             printer.einfo(
-                _("Messages for package %(pkg)s merged to %(root)s:")
-                % {"pkg": colorize(color, key), "root": root}
+                f"Messages for package {colorize(color, key)} merged to {root}:"
             )
         if logfile is not None:
-            printer.einfo(_("Log file: %s") % colorize("INFORM", logfile))
+            printer.einfo(f"Log file: {colorize('INFORM', logfile)}")
         print()
         for phase in EBUILD_PHASES:
             if phase not in logentries:

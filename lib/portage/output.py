@@ -18,7 +18,6 @@ from portage.exception import (
     PermissionDenied,
     PortageException,
 )
-from portage.localization import _
 from portage.util import formatter
 
 havecolor = 1
@@ -191,7 +190,7 @@ def _parse_color_map(config_root="/", onerror=None):
             split_line = line.split("=")
             if len(split_line) != 2:
                 e = ParseError(
-                    _("'%s', line %s: expected exactly one occurrence of '=' operator")
+                    "'%s', line %s: expected exactly one occurrence of '=' operator"
                     % (myfile, lineno)
                 )
                 raise e
@@ -204,9 +203,7 @@ def _parse_color_map(config_root="/", onerror=None):
             k = strip_quotes(split_line[0].strip())
             v = strip_quotes(split_line[1].strip())
             if k not in _styles and k not in codes:
-                e = ParseError(
-                    _("'%s', line %s: Unknown variable: '%s'") % (myfile, lineno, k)
-                )
+                e = ParseError(f"'{myfile}', line {lineno}: Unknown variable: '{k}'")
                 if onerror:
                     onerror(e)
                 else:
@@ -226,9 +223,7 @@ def _parse_color_map(config_root="/", onerror=None):
                         elif k in codes:
                             code_list.append(codes[x])
                     else:
-                        e = ParseError(
-                            _("'%s', line %s: Undefined: '%s'") % (myfile, lineno, x)
-                        )
+                        e = ParseError(f"'{myfile}', line {lineno}: Undefined: '{x}'")
                         if onerror:
                             onerror(e)
                         else:
@@ -933,7 +928,7 @@ def _init(config_root="/"):
     except FileNotFound:
         pass
     except PermissionDenied as e:
-        writemsg(_("Permission denied: '%s'\n") % str(e), noiselevel=-1)
+        writemsg(f"Permission denied: '{e!s}'\n", noiselevel=-1)
         del e
     except PortageException as e:
         writemsg(f"{e!s}\n", noiselevel=-1)

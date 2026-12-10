@@ -13,7 +13,6 @@ from _emerge.PipeReader import PipeReader
 from portage.const import MANIFEST2_IDENTIFIERS
 from portage.dep import _repo_separator
 from portage.exception import InvalidDependString
-from portage.localization import _
 from portage.util import atomic_ofstream, grablines, varexpand, writemsg
 from portage.util._async.AsyncTaskFuture import AsyncTaskFuture
 from portage.util._async.PipeLogger import PipeLogger
@@ -55,7 +54,7 @@ class ManifestTask(CompositeTask):
                     self.fetchlist_dict.result()
                 except InvalidDependString as e:
                     writemsg(
-                        _("!!! %s%s%s: SRC_URI: %s\n")
+                        "!!! %s%s%s: SRC_URI: %s\n"
                         % (self.cp, _repo_separator, self.repo_config.name, e),
                         noiselevel=-1,
                     )

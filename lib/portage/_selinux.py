@@ -12,13 +12,12 @@ except ImportError:
     selinux = None
 
 import portage
-from portage.localization import _
 
 
 def copyfile(src, dest):
     rc, ctx = selinux.lgetfilecon(src)
     if rc < 0:
-        raise OSError(_('copyfile: Failed getting context of "%s".') % src)
+        raise OSError(f'copyfile: Failed getting context of "{src}".')
 
     setfscreate(ctx)
     try:
@@ -30,7 +29,7 @@ def copyfile(src, dest):
 def getcontext():
     rc, ctx = selinux.getcon()
     if rc < 0:
-        raise OSError(_("getcontext: Failed getting current process context."))
+        raise OSError("getcontext: Failed getting current process context.")
 
     return ctx
 
@@ -43,7 +42,7 @@ def mkdir(target, refdir):
     rc, ctx = selinux.getfilecon(refdir)
     if rc < 0:
         raise OSError(
-            _('mkdir: Failed getting context of reference directory "%s".') % refdir
+            f'mkdir: Failed getting context of reference directory "{refdir}".'
         )
 
     setfscreate(ctx)
@@ -56,7 +55,7 @@ def mkdir(target, refdir):
 def rename(src, dest):
     rc, ctx = selinux.lgetfilecon(src)
     if rc < 0:
-        raise OSError(_('rename: Failed getting context of "%s".') % src)
+        raise OSError(f'rename: Failed getting context of "{src}".')
 
     setfscreate(ctx)
     try:
@@ -80,7 +79,7 @@ def setexec(ctx="\n"):
     try:
         rc = selinux.setexeccon(ctx)
     except OSError:
-        msg = _(
+        msg = (
             "Failed to set new SELinux execution context. "
             + "Is your current SELinux context allowed to run Portage?"
         )
@@ -91,16 +90,16 @@ def setexec(ctx="\n"):
 
     if rc < 0:
         if selinux.security_getenforce() == 1:
-            raise OSError(_('Failed setting exec() context "%s".') % ctx)
+            raise OSError(f'Failed setting exec() context "{ctx}".')
         else:
             portage.writemsg(
-                "!!! " + _('Failed setting exec() context "%s".') % ctx, noiselevel=-1
+                "!!! " + f'Failed setting exec() context "{ctx}".', noiselevel=-1
             )
 
 
 def setfscreate(ctx="\n"):
     if selinux.setfscreatecon(ctx) < 0:
-        raise OSError(_('setfscreate: Failed setting fs create context "%s".') % ctx)
+        raise OSError(f'setfscreate: Failed setting fs create context "{ctx}".')
 
 
 class spawn_wrapper:
@@ -133,7 +132,7 @@ def symlink(target, link, reflnk):
     rc, ctx = selinux.lgetfilecon(reflnk)
     if rc < 0:
         raise OSError(
-            _('symlink: Failed getting context of reference symlink "%s".') % reflnk
+            f'symlink: Failed getting context of reference symlink "{reflnk}".'
         )
 
     setfscreate(ctx)

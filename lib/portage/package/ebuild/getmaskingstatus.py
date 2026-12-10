@@ -6,7 +6,6 @@ __all__ = ["getmaskingstatus"]
 import portage
 from portage import _eapi_is_deprecated, eapi_is_supported
 from portage.exception import InvalidDependString
-from portage.localization import _
 from portage.package.ebuild.config import config
 from portage.versions import _pkg_str
 
@@ -70,7 +69,7 @@ def _getmaskingstatus(mycpv, settings, portdb, myrepo=None):
         try:
             mycpv = _pkg_str(mycpv, metadata=metadata, settings=settings)
         except portage.exception.InvalidData:
-            raise ValueError(_("invalid CPV: %s") % mycpv)
+            raise ValueError(f"invalid CPV: {mycpv}")
 
     rValue = []
 

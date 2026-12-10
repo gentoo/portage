@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from hashlib import md5
 
 from portage._sets.base import WildcardPackageSet
-from portage.localization import _
 from portage.package.ebuild.fetch import _hide_url_passwd
 from portage.repository.config import _find_bad_atoms
 from portage.util import _recursive_file_list, writemsg
@@ -112,7 +111,7 @@ class BinRepoConfigLoader(Mapping):
             parser = self._parse(paths, parser_defaults)
         except ConfigParserError as e:
             writemsg(
-                _("!!! Error while reading binrepo config file: %s\n") % e,
+                f"!!! Error while reading binrepo config file: {e}\n",
                 noiselevel=-1,
             )
             parser = SafeConfigParser(defaults=parser_defaults)
@@ -125,7 +124,7 @@ class BinRepoConfigLoader(Mapping):
             repo = BinRepoConfig(repo_data)
             if repo.sync_uri is None:
                 writemsg(
-                    _("!!! Missing sync-uri setting for binrepo %s\n") % (repo.name,),
+                    f"!!! Missing sync-uri setting for binrepo {repo.name}\n",
                     noiselevel=-1,
                 )
                 continue

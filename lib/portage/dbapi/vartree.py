@@ -61,7 +61,6 @@ from portage.exception import (
     PermissionDenied,
     UnsupportedAPIException,
 )
-from portage.localization import _
 from portage.util.futures import asyncio
 from portage.util.futures.executor.fork import ForkExecutor
 from portage.util.movefile import _cmpxattr, movefile
@@ -653,8 +652,7 @@ class vardbapi(dbapi):
         except (KeyError, ValueError):
             pass
         writemsg_level(
-            _("portage: COUNTER for %s was corrupted; " "resetting to value of 0\n")
-            % (mycpv,),
+            f"portage: COUNTER for {mycpv} was corrupted; resetting to value of 0\n",
             level=logging.ERROR,
             noiselevel=-1,
         )
@@ -1338,9 +1336,7 @@ class vardbapi(dbapi):
 
         if excluded_config_files:
             log_lines = [
-                _(
-                    "Config files excluded by QUICKPKG_DEFAULT_OPTS (see quickpkg(1) man page):"
-                )
+                "Config files excluded by QUICKPKG_DEFAULT_OPTS (see quickpkg(1) man page):"
             ] + [f"\t{name}" for name in excluded_config_files]
             out = io.StringIO()
             for line in log_lines:
@@ -1386,7 +1382,7 @@ class vardbapi(dbapi):
                     counter = int(f.readline().strip())
                 except (OverflowError, ValueError) as e:
                     writemsg(
-                        _("!!! COUNTER file is corrupt: '%s'\n") % self._counter_path,
+                        f"!!! COUNTER file is corrupt: '{self._counter_path}'\n",
                         noiselevel=-1,
                     )
                     writemsg(f"!!! {e}\n", noiselevel=-1)
@@ -1395,7 +1391,7 @@ class vardbapi(dbapi):
             # /var/cache/ are allowed to disappear.
             if e.errno != errno.ENOENT:
                 writemsg(
-                    _("!!! Unable to read COUNTER file: '%s'\n") % self._counter_path,
+                    f"!!! Unable to read COUNTER file: '{self._counter_path}'\n",
                     noiselevel=-1,
                 )
                 writemsg(f"!!! {e!s}\n", noiselevel=-1)
@@ -2094,7 +2090,7 @@ class dblink:
         # Check validity of self.dbdir before attempting to remove it.
         if not self.dbdir.startswith(self.dbroot):
             writemsg(
-                _("portage.dblink.delete(): invalid dbdir: %s\n") % self.dbdir,
+                f"portage.dblink.delete(): invalid dbdir: {self.dbdir}\n",
                 noiselevel=-1,
             )
             return
@@ -2177,12 +2173,12 @@ class dblink:
         for pos, line in enumerate(mylines):
             if null_byte in line:
                 # Null bytes are a common indication of corruption.
-                errors.append((pos + 1, _("Null byte found in CONTENTS entry")))
+                errors.append((pos + 1, "Null byte found in CONTENTS entry"))
                 continue
             line = line.rstrip("\n")
             m = contents_re.match(line)
             if m is None:
-                errors.append((pos + 1, _("Unrecognized CONTENTS entry")))
+                errors.append((pos + 1, "Unrecognized CONTENTS entry"))
                 continue
 
             if m.group(obj_index) is not None:
@@ -2205,7 +2201,7 @@ class dblink:
                 # This won't happen as long the regular expression
                 # is written to only match valid entries.
                 raise AssertionError(
-                    _("required group not found " + "in CONTENTS entry: '%s'") % line
+                    ("required group not found " + "in CONTENTS entry: '%s'") % line
                 )
 
             path = m.group(base + 2)
@@ -2233,9 +2229,9 @@ class dblink:
             pkgfiles[path] = data
 
         if errors:
-            writemsg(_("!!! Parse error in '%s'\n") % contents_file, noiselevel=-1)
+            writemsg(f"!!! Parse error in '{contents_file}'\n", noiselevel=-1)
             for pos, e in errors:
-                writemsg(_("!!!   line %d: %s\n") % (pos, e), noiselevel=-1)
+                writemsg("!!!   line %d: %s\n" % (pos, e), noiselevel=-1)
         self.contentscache = pkgfiles
         return pkgfiles
 
@@ -2391,7 +2387,7 @@ class dblink:
                                 continue
                             obj_type = self.getcontents()[contents_key][0]
                             self._display_merge(
-                                _(">>> needed   %s %s\n") % (obj_type, contents_key),
+                                f">>> needed   {obj_type} {contents_key}\n",
                                 noiselevel=-1,
                             )
                         plib_registry.register(
@@ -2600,7 +2596,7 @@ class dblink:
                 retval = self._pre_unmerge_backup(background)
                 if retval != os.EX_OK:
                     showMessage(
-                        _("!!! FAILED prerm: quickpkg: %s\n") % retval,
+                        f"!!! FAILED prerm: quickpkg: {retval}\n",
                         level=logging.ERROR,
                         noiselevel=-1,
                     )
@@ -2616,7 +2612,7 @@ class dblink:
                 # Sometimes this happens due to corruption of the EAPI file.
                 failures += 1
                 showMessage(
-                    _("!!! FAILED prerm: %s\n") % os.path.join(self.dbdir, "EAPI"),
+                    f"!!! FAILED prerm: {os.path.join(self.dbdir, 'EAPI')}\n",
                     level=logging.ERROR,
                     noiselevel=-1,
                 )
@@ -2635,7 +2631,7 @@ class dblink:
                 if retval != os.EX_OK:
                     failures += 1
                     showMessage(
-                        _("!!! FAILED prerm: %s\n") % retval,
+                        f"!!! FAILED prerm: {retval}\n",
                         level=logging.ERROR,
                         noiselevel=-1,
                     )
@@ -2671,7 +2667,7 @@ class dblink:
                 if retval != os.EX_OK:
                     failures += 1
                     showMessage(
-                        _("!!! FAILED postrm: %s\n") % retval,
+                        f"!!! FAILED postrm: {retval}\n",
                         level=logging.ERROR,
                         noiselevel=-1,
                     )
@@ -2682,7 +2678,7 @@ class dblink:
                 if not eapi_unsupported and os.path.isfile(myebuildpath):
                     if retval != os.EX_OK:
                         msg_lines = []
-                        msg = _(
+                        msg = (
                             "The '%(ebuild_phase)s' "
                             "phase of the '%(cpv)s' package "
                             "has failed with exit value %(retval)s."
@@ -2698,7 +2694,7 @@ class dblink:
 
                         ebuild_name = os.path.basename(myebuildpath)
                         ebuild_dir = os.path.dirname(myebuildpath)
-                        msg = _(
+                        msg = (
                             "The problem occurred while executing "
                             "the ebuild file named '%(ebuild_name)s' "
                             "located in the '%(ebuild_dir)s' directory. "
@@ -2709,7 +2705,7 @@ class dblink:
                         msg_lines.extend(wrap(msg, 72))
                         msg_lines.append("")
 
-                        msg = _(
+                        msg = (
                             "Removal "
                             "of the environment.bz2 file is "
                             "preferred since it may allow the "
@@ -2936,17 +2932,17 @@ class dblink:
                         bsd_chflags.chflags(parent_name, pflags)
 
             unmerge_desc = {}
-            unmerge_desc["cfgpro"] = _("cfgpro")
-            unmerge_desc["replaced"] = _("replaced")
-            unmerge_desc["!dir"] = _("!dir")
-            unmerge_desc["!empty"] = _("!empty")
-            unmerge_desc["!fif"] = _("!fif")
-            unmerge_desc["!found"] = _("!found")
-            unmerge_desc["!md5"] = _("!md5")
-            unmerge_desc["!mtime"] = _("!mtime")
-            unmerge_desc["!obj"] = _("!obj")
-            unmerge_desc["!sym"] = _("!sym")
-            unmerge_desc["!prefix"] = _("!prefix")
+            unmerge_desc["cfgpro"] = "cfgpro"
+            unmerge_desc["replaced"] = "replaced"
+            unmerge_desc["!dir"] = "!dir"
+            unmerge_desc["!empty"] = "!empty"
+            unmerge_desc["!fif"] = "!fif"
+            unmerge_desc["!found"] = "!found"
+            unmerge_desc["!md5"] = "!md5"
+            unmerge_desc["!mtime"] = "!mtime"
+            unmerge_desc["!obj"] = "!obj"
+            unmerge_desc["!sym"] = "!sym"
+            unmerge_desc["!prefix"] = "!prefix"
 
             real_root = self.settings["ROOT"]
             real_root_len = len(real_root) - 1
@@ -3269,7 +3265,7 @@ class dblink:
 
         msg = []
         msg.append("")
-        msg.append(_("Directory symlink(s) may need protection:"))
+        msg.append("Directory symlink(s) may need protection:")
         msg.append("")
 
         for f in flat_list:
@@ -3280,10 +3276,8 @@ class dblink:
         msg.append("from the following search (see the make.conf man page).")
         msg.append("")
         msg.append(
-            _(
-                "Searching all installed"
-                " packages for files installed via above symlink(s)..."
-            )
+            "Searching all installed"
+            " packages for files installed via above symlink(s)..."
         )
         msg.append("")
         self._elog("elog", "postrm", msg)
@@ -3301,10 +3295,8 @@ class dblink:
         if not owners:
             msg = []
             msg.append(
-                _(
-                    "The above directory symlink(s) are all "
-                    "safe to remove. Removing them now..."
-                )
+                "The above directory symlink(s) are all "
+                "safe to remove. Removing them now..."
             )
             msg.append("")
             self._elog("elog", "postrm", msg)
@@ -3586,11 +3578,7 @@ class dblink:
         except CommandNotFound as e:
             self._linkmap_broken = True
             self._display_merge(
-                _(
-                    "!!! Disabling preserve-libs "
-                    "due to error: Command Not Found: %s\n"
-                )
-                % (e,),
+                f"!!! Disabling preserve-libs due to error: Command Not Found: {e}\n",
                 level=logging.ERROR,
                 noiselevel=-1,
             )
@@ -3774,7 +3762,7 @@ class dblink:
                 # contents. Such a path might belong to some other package, so
                 # it shouldn't be preserved here.
                 showMessage(
-                    _(
+                    (
                         "!!! File '%s' will not be preserved "
                         "due to missing contents entry\n"
                     )
@@ -3786,7 +3774,7 @@ class dblink:
                 continue
             new_contents[f_abs] = contents_entry
             obj_type = contents_entry[0]
-            showMessage(_(">>> needed    %s %s\n") % (obj_type, f_abs), noiselevel=-1)
+            showMessage(f">>> needed    {obj_type} {f_abs}\n", noiselevel=-1)
             # Add parent directories to contents if necessary.
             parent_dir = os.path.dirname(f_abs)
             while len(parent_dir) > len(root):
@@ -3908,7 +3896,7 @@ class dblink:
                 # This means that a symlink is in the preserved libs
                 # registry, but the actual lib it points to is not.
                 self._display_merge(
-                    _(
+                    (
                         "!!! symlink to lib is preserved, "
                         "but not the lib itself:\n!!! '%s'\n"
                     )
@@ -3942,9 +3930,9 @@ class dblink:
             obj = os.path.join(root, obj.lstrip(os.sep))
             parent_dirs.add(os.path.dirname(obj))
             if os.path.islink(obj):
-                obj_type = _("sym")
+                obj_type = "sym"
             else:
-                obj_type = _("obj")
+                obj_type = "obj"
             try:
                 os.unlink(obj)
             except OSError as e:
@@ -3952,7 +3940,7 @@ class dblink:
                     raise
                 del e
             else:
-                showMessage(_("<<< !needed  %s %s\n") % (obj_type, obj), noiselevel=-1)
+                showMessage(f"<<< !needed  {obj_type} {obj}\n", noiselevel=-1)
 
         # Remove empty parent directories if possible.
         while parent_dirs:
@@ -4025,7 +4013,7 @@ class dblink:
         report_interval = 1.7  # seconds
         falign = len("%d" % totfiles)
         showMessage(
-            _(" %s checking %d files for package collisions\n")
+            " %s checking %d files for package collisions\n"
             % (colorize("GOOD", "*"), totfiles)
         )
         for i, (f, f_type) in enumerate(
@@ -4034,7 +4022,7 @@ class dblink:
             current = time.monotonic()
             if current - previous > report_interval:
                 showMessage(
-                    _("%3d%% done,  %*d files remaining ...\n")
+                    "%3d%% done,  %*d files remaining ...\n"
                     % (i * 100 / totfiles, falign, totfiles - i)
                 )
                 previous = current
@@ -4156,7 +4144,7 @@ class dblink:
                         ] = differences
 
         if progress_shown:
-            showMessage(_("100% done\n"))
+            showMessage("100% done\n")
 
         return (
             collisions,
@@ -4232,14 +4220,14 @@ class dblink:
             return 0
 
         msg = []
-        msg.append(_("suid/sgid file(s) " "with suspicious hardlink(s):"))
+        msg.append("suid/sgid file(s) " "with suspicious hardlink(s):")
         msg.append("")
         for path_list in suspicious_hardlinks:
             for path, s in path_list:
                 msg.append(f"\t{path}")
         msg.append("")
         msg.append(
-            _("See the Gentoo Security Handbook " "guide for advice on how to proceed.")
+            "See the Gentoo Security Handbook " "guide for advice on how to proceed."
         )
 
         self._eerror("preinst", msg)
@@ -4406,7 +4394,7 @@ class dblink:
 
         if not os.path.isdir(srcroot):
             showMessage(
-                _("!!! Directory Not Found: D='%s'\n") % srcroot,
+                f"!!! Directory Not Found: D='{srcroot}'\n",
                 level=logging.ERROR,
                 noiselevel=-1,
             )
@@ -4422,7 +4410,7 @@ class dblink:
         )
         phase.start()
         if phase.wait() != os.EX_OK:
-            showMessage(_("!!! instprep failed\n"), level=logging.ERROR, noiselevel=-1)
+            showMessage("!!! instprep failed\n", level=logging.ERROR, noiselevel=-1)
             return 1
 
         is_binpkg = self.settings.get("EMERGE_FROM") == "binary"
@@ -4448,7 +4436,7 @@ class dblink:
                     slot = self.settings.get(var_name, "")
                     if not slot.strip():
                         showMessage(
-                            _("!!! SLOT is undefined\n"),
+                            "!!! SLOT is undefined\n",
                             level=logging.ERROR,
                             noiselevel=-1,
                         )
@@ -4461,7 +4449,7 @@ class dblink:
                 self._eqawarn(
                     "preinst",
                     [
-                        _(
+                        (
                             "QA Notice: Expected %(var_name)s='%(expected_value)s', got '%(actual_value)s'\n"
                         )
                         % {
@@ -4671,16 +4659,14 @@ class dblink:
         if paths_with_newlines:
             msg = []
             msg.append(
-                _(
-                    "This package installs one or more files containing line ending characters:"
-                )
+                "This package installs one or more files containing line ending characters:"
             )
             msg.append("")
             paths_with_newlines.sort()
             for f in paths_with_newlines:
                 msg.append("\t/%s" % (f.replace("\n", "\\n").replace("\r", "\\r")))
             msg.append("")
-            msg.append(_("package %s NOT merged") % self.mycpv)
+            msg.append(f"package {self.mycpv} NOT merged")
             msg.append("")
             eerror(msg)
             return 1
@@ -4705,7 +4691,7 @@ class dblink:
                 d = {"new_cpv": self.mycpv, "old_cpv": other_dblink.mycpv}
                 msg.extend(
                     wrap(
-                        _(
+                        (
                             "The '%(new_cpv)s' package will not install "
                             "any files, but the currently installed '%(old_cpv)s'"
                             " package has the following files: "
@@ -4717,11 +4703,11 @@ class dblink:
                 msg.append("")
                 msg.extend(sorted(installed_files))
                 msg.append("")
-                msg.append(_("package %s NOT merged") % self.mycpv)
+                msg.append(f"package {self.mycpv} NOT merged")
                 msg.append("")
                 msg.extend(
                     wrap(
-                        _(
+                        (
                             "Manually run `emerge --unmerge =%s` if you "
                             "really want to remove the above files. Set "
                             'PORTAGE_PACKAGE_EMPTY_ABORT="0" in '
@@ -4770,7 +4756,7 @@ class dblink:
         rofilesystems = ro_checker(dirs_ro)
 
         if rofilesystems:
-            msg = _(
+            msg = (
                 "One or more files installed to this package are "
                 "set to be installed to read-only filesystems. "
                 "Please mount the following filesystems as read-write "
@@ -4784,10 +4770,10 @@ class dblink:
             self._elog("eerror", "preinst", msg)
 
             msg = (
-                _("Package '%s' NOT merged due to read-only file systems.")
+                "Package '%s' NOT merged due to read-only file systems."
                 % self.settings.mycpv
             )
-            msg += _(
+            msg += (
                 " If necessary, refer to your elog "
                 "messages for the whole content of the above message."
             )
@@ -4797,14 +4783,11 @@ class dblink:
 
         if internal_collisions:
             msg = (
-                _(
-                    "Package '%s' has internal collisions between non-identical files "
-                    "(located in separate directories in the installation image (${D}) "
-                    "corresponding to merged directories in the target "
-                    "filesystem (${ROOT})):"
-                )
-                % self.settings.mycpv
-            )
+                "Package '%s' has internal collisions between non-identical files "
+                "(located in separate directories in the installation image (${D}) "
+                "corresponding to merged directories in the target "
+                "filesystem (${ROOT})):"
+            ) % self.settings.mycpv
             msg = textwrap.wrap(msg, 70)
             msg.append("")
             for k, v in sorted(internal_collisions.items(), key=operator.itemgetter(0)):
@@ -4821,13 +4804,10 @@ class dblink:
             self._elog("eerror", "preinst", msg)
 
             msg = (
-                _(
-                    "Package '%s' NOT merged due to internal collisions "
-                    "between non-identical files."
-                )
-                % self.settings.mycpv
-            )
-            msg += _(
+                "Package '%s' NOT merged due to internal collisions "
+                "between non-identical files."
+            ) % self.settings.mycpv
+            msg += (
                 " If necessary, refer to your elog messages for the whole "
                 "content of the above message."
             )
@@ -4837,7 +4817,7 @@ class dblink:
         if symlink_collisions:
             # Symlink collisions need to be distinguished from other types
             # of collisions, in order to avoid confusion (see bug #409359).
-            msg = _(
+            msg = (
                 "Package '%s' has one or more collisions "
                 "between symlinks and directories, which is explicitly "
                 "forbidden by PMS section 13.4 (see bug #326685):"
@@ -4852,12 +4832,12 @@ class dblink:
         if collisions:
             collision_protect = "collision-protect" in self.settings.features
             protect_owned = "protect-owned" in self.settings.features
-            msg = _(
+            msg = (
                 "This package will overwrite one or more files that"
                 " may belong to other packages (see list below)."
             )
             if not (collision_protect or protect_owned):
-                msg += _(
+                msg += (
                     ' Add either "collision-protect" or'
                     ' "protect-owned" to FEATURES in'
                     " make.conf if you would like the merge to abort"
@@ -4865,7 +4845,7 @@ class dblink:
                     " more information about these features."
                 )
             if self.settings.get("PORTAGE_QUIET") != "1":
-                msg += _(
+                msg += (
                     " You can use a command such as"
                     " `portageq owners / <filename>` to identify the"
                     " installed package that owns a file. If portageq"
@@ -4892,9 +4872,9 @@ class dblink:
             msg = wrap(msg, 70)
             if collision_protect:
                 msg.append("")
-                msg.append(_("package %s NOT merged") % self.settings.mycpv)
+                msg.append(f"package {self.settings.mycpv} NOT merged")
             msg.append("")
-            msg.append(_("Detected file collision(s):"))
+            msg.append("Detected file collision(s):")
             msg.append("")
 
             for f in collisions:
@@ -4906,11 +4886,9 @@ class dblink:
             if collision_protect or protect_owned or symlink_collisions:
                 msg = []
                 msg.append("")
-                msg.append(
-                    _("Searching all installed" " packages for file collisions...")
-                )
+                msg.append("Searching all installed packages for file collisions...")
                 msg.append("")
-                msg.append(_("Press Ctrl-C to Stop"))
+                msg.append("Press Ctrl-C to Stop")
                 msg.append("")
                 eerror(msg)
 
@@ -4948,10 +4926,10 @@ class dblink:
 
                 if not owners:
                     collision_message_type(
-                        [_("None of the installed" " packages claim the file(s)."), ""]
+                        ["None of the installed packages claim the file(s).", ""]
                     )
 
-            symlink_abort_msg = _(
+            symlink_abort_msg = (
                 "Package '%s' NOT merged since it has "
                 "one or more collisions between symlinks and directories, "
                 "which is explicitly forbidden by PMS section 13.4 "
@@ -4969,15 +4947,12 @@ class dblink:
             elif collision_protect or protect_owned and owners:
                 abort = True
                 msg = (
-                    _("Package '%s' NOT merged due to file collisions.")
+                    "Package '%s' NOT merged due to file collisions."
                     % self.settings.mycpv
                 )
             else:
-                msg = (
-                    _("Package '%s' merged despite file collisions.")
-                    % self.settings.mycpv
-                )
-            msg += _(
+                msg = f"Package '{self.settings.mycpv}' merged despite file collisions."
+            msg += (
                 " If necessary, refer to your elog "
                 "messages for the whole content of the above message."
             )
@@ -5014,17 +4989,14 @@ class dblink:
             rval = self._pre_merge_backup(self._installed_instance, downgrade)
             if rval != os.EX_OK:
                 showMessage(
-                    _("!!! FAILED preinst: ") + f"quickpkg: {rval}\n",
+                    "!!! FAILED preinst: " + f"quickpkg: {rval}\n",
                     level=logging.ERROR,
                     noiselevel=-1,
                 )
                 return rval
 
         # run preinst script
-        showMessage(
-            _(">>> Merging %(cpv)s to %(destroot)s\n")
-            % {"cpv": self.mycpv, "destroot": destroot}
-        )
+        showMessage(f">>> Merging {self.mycpv} to {destroot}\n")
         phase = EbuildPhase(
             background=False,
             phase="preinst",
@@ -5037,7 +5009,7 @@ class dblink:
         # XXX: Decide how to handle failures here.
         if a != os.EX_OK:
             showMessage(
-                _("!!! FAILED preinst: ") + str(a) + "\n",
+                "!!! FAILED preinst: " + str(a) + "\n",
                 level=logging.ERROR,
                 noiselevel=-1,
             )
@@ -5148,15 +5120,15 @@ class dblink:
         # so that preserve-libs logic doesn't have
         # to account for the additional complexity of the
         # AUTOCLEAN=no mode.
-        emerge_log(_(" >>> AUTOCLEAN: %s") % (slot_atom,))
+        emerge_log(f" >>> AUTOCLEAN: {slot_atom}")
 
         others_in_slot.append(self)  # self has just been merged
         for dblnk in list(others_in_slot):
             if dblnk is self:
                 continue
 
-            showMessage(_(">>> Safely unmerging already-installed instance...\n"))
-            emerge_log(_(" === Unmerging... (%s)") % (dblnk.mycpv,))
+            showMessage(">>> Safely unmerging already-installed instance...\n")
+            emerge_log(f" === Unmerging... ({dblnk.mycpv})")
             others_in_slot.remove(dblnk)  # dblnk will unmerge itself now
             dblnk._linkmap_broken = self._linkmap_broken
             dblnk.settings["REPLACED_BY_VERSION"] = portage.versions.cpv_getversion(
@@ -5172,9 +5144,9 @@ class dblink:
             dblnk.settings.pop("REPLACED_BY_VERSION", None)
 
             if unmerge_rval == os.EX_OK:
-                emerge_log(_(" >>> unmerge success: %s") % (dblnk.mycpv,))
+                emerge_log(f" >>> unmerge success: {dblnk.mycpv}")
             else:
-                emerge_log(_(" !!! unmerge FAILURE: %s") % (dblnk.mycpv,))
+                emerge_log(f" !!! unmerge FAILURE: {dblnk.mycpv}")
 
             self.lockdb()
             try:
@@ -5182,7 +5154,7 @@ class dblink:
                 dblnk.delete()
             finally:
                 self.unlockdb()
-            showMessage(_(">>> Original instance of package unmerged safely.\n"))
+            showMessage(">>> Original instance of package unmerged safely.\n")
 
         # Consolidate the per-field metadata files into a single metadata
         # file. This has to be the last write into dbtmpdir: the file records
@@ -5308,7 +5280,7 @@ class dblink:
             phase.start()
             a = phase.wait()
             if a == os.EX_OK:
-                showMessage(_(">>> %s merged.\n") % self.mycpv)
+                showMessage(f">>> {self.mycpv} merged.\n")
         finally:
             self.settings.pop("PORTAGE_UPDATE_ENV", None)
 
@@ -5320,7 +5292,7 @@ class dblink:
                 "eerror",
                 "postinst",
                 [
-                    _("FAILED postinst: %s") % (a,),
+                    f"FAILED postinst: {a}",
                 ],
             )
 
@@ -5653,7 +5625,7 @@ class dblink:
                     self._eqawarn(
                         "preinst",
                         [
-                            _(
+                            (
                                 "QA Notice: Absolute symlink %s points to %s inside the image directory.\n"
                                 "Removing the leading %s from its path."
                             )
@@ -5671,12 +5643,10 @@ class dblink:
                         msg = []
                         msg.append("")
                         msg.append(
-                            _("Installation of a symlink is blocked by a directory:")
+                            "Installation of a symlink is blocked by a directory:"
                         )
                         msg.append(f"  '{mydest}'")
-                        msg.append(
-                            _("This symlink will be merged with a different name:")
-                        )
+                        msg.append("This symlink will be merged with a different name:")
                         msg.append(f"  '{newdest}'")
                         msg.append("")
                         self._eerror("preinst", msg)
@@ -5716,7 +5686,7 @@ class dblink:
                         self._eqawarn(
                             "preinst",
                             [
-                                _(
+                                (
                                     "QA Notice: Symbolic link /%s points to /%s which does not exist."
                                 )
                                 % (relative_path, myabsto)
@@ -5734,7 +5704,7 @@ class dblink:
                     )
                 else:
                     showMessage(
-                        _("!!! Failed to move file.\n"),
+                        "!!! Failed to move file.\n",
                         level=logging.ERROR,
                         noiselevel=-1,
                     )
@@ -5757,18 +5727,12 @@ class dblink:
 
                     if not stat.S_ISLNK(mydmode) and not os.access(mydest, os.W_OK):
                         pkgstuff = pkgsplit(self.pkg)
+                        writemsg(f"\n!!! Cannot write to '{mydest}'.\n", noiselevel=-1)
                         writemsg(
-                            _("\n!!! Cannot write to '%s'.\n") % mydest, noiselevel=-1
+                            "!!! Please check permissions and directories for broken symlinks.\n"
                         )
                         writemsg(
-                            _(
-                                "!!! Please check permissions and directories for broken symlinks.\n"
-                            )
-                        )
-                        writemsg(
-                            _(
-                                "!!! You may start the merge process again by using ebuild:\n"
-                            )
+                            "!!! You may start the merge process again by using ebuild:\n"
                         )
                         writemsg(
                             "!!! ebuild "
@@ -5781,7 +5745,7 @@ class dblink:
                             + self.pkg
                             + ".ebuild merge\n"
                         )
-                        writemsg(_("!!! And finish by running this: env-update\n\n"))
+                        writemsg("!!! And finish by running this: env-update\n\n")
                         return 1
 
                     if stat.S_ISDIR(mydmode) or (
@@ -5796,11 +5760,9 @@ class dblink:
                         backup_dest = self._new_backup_path(mydest)
                         msg = []
                         msg.append("")
-                        msg.append(
-                            _("Installation of a directory is blocked by a file:")
-                        )
+                        msg.append("Installation of a directory is blocked by a file:")
                         msg.append(f"  '{mydest}'")
-                        msg.append(_("This file will be renamed to a different name:"))
+                        msg.append("This file will be renamed to a different name:")
                         msg.append(f"  '{backup_dest}'")
                         msg.append("")
                         self._eerror("preinst", msg)
@@ -5814,7 +5776,7 @@ class dblink:
                         ):
                             return 1
                         showMessage(
-                            _("bak %s %s.backup\n") % (mydest, mydest),
+                            f"bak {mydest} {mydest}.backup\n",
                             level=logging.ERROR,
                             noiselevel=-1,
                         )
@@ -5881,10 +5843,10 @@ class dblink:
                     msg = []
                     msg.append("")
                     msg.append(
-                        _("Installation of a regular file is blocked by a directory:")
+                        "Installation of a regular file is blocked by a directory:"
                     )
                     msg.append(f"  '{mydest}'")
-                    msg.append(_("This file will be merged with a different name:"))
+                    msg.append("This file will be merged with a different name:")
                     msg.append(f"  '{newdest}'")
                     msg.append("")
                     self._eerror("preinst", msg)
@@ -6316,7 +6278,7 @@ class dblink:
                 quickpkg_binary = find_binary("quickpkg")
                 if quickpkg_binary is None:
                     self._display_merge(
-                        _("%s: command not found") % "quickpkg",
+                        "quickpkg: command not found",
                         level=logging.ERROR,
                         noiselevel=-1,
                     )
@@ -6400,7 +6362,7 @@ class dblink:
             files_equal = filecmp.cmp(mysrc, mydest, shallow=False)
         except Exception as e:
             writemsg(
-                _(
+                (
                     "Exception '%s' happened when comparing files %s and %s, will replace the latter\n"
                 )
                 % (e, mysrc, mydest),
@@ -6442,7 +6404,7 @@ def merge(
         raise TypeError("settings argument is required")
     if not os.access(settings["EROOT"], os.W_OK):
         writemsg(
-            _("Permission denied: access('%s', W_OK)\n") % settings["EROOT"],
+            f"Permission denied: access('{settings['EROOT']}', W_OK)\n",
             noiselevel=-1,
         )
         return errno.EACCES

@@ -18,7 +18,6 @@ from portage import (
 from portage.const import MOVE_BINARY
 from portage.eapi import eapi_rewrites_symlinks
 from portage.exception import OperationNotSupported
-from portage.localization import _
 from portage.process import spawn
 from portage.util import writemsg
 from portage.util._xattr import xattr
@@ -93,7 +92,7 @@ def _copyxattr(src, dest, exclude=None):
             raise_exception = True
         if raise_exception:
             raise OperationNotSupported(
-                _(
+                (
                     "Filesystem containing file '%s' "
                     "does not support extended attribute '%s'"
                 )
@@ -178,9 +177,7 @@ def movefile(
     except SystemExit:
         raise
     except Exception as e:
-        writemsg(
-            f"!!! {_('Stating source file failed... movefile()')}\n", noiselevel=-1
-        )
+        writemsg("!!! Stating source file failed... movefile()\n", noiselevel=-1)
         writemsg(f"!!! {e}\n", noiselevel=-1)
         return None
 
@@ -221,7 +218,7 @@ def movefile(
                 and target.startswith(mysettings["D"])
             ):
                 writemsg(
-                    f"!!! {_('Absolute symlink points to image directory.')}\n",
+                    "!!! Absolute symlink points to image directory.\n",
                     noiselevel=-1,
                 )
                 writemsg(f"!!! {dest} -> {target}\n", noiselevel=-1)
@@ -273,7 +270,7 @@ def movefile(
         except SystemExit:
             raise
         except Exception as e:
-            writemsg(f"!!! {_('failed to properly create symlink:')}\n", noiselevel=-1)
+            writemsg("!!! failed to properly create symlink:\n", noiselevel=-1)
             writemsg(f"!!! {dest} -> {target}\n", noiselevel=-1)
             writemsg(f"!!! {e}\n", noiselevel=-1)
             return None
@@ -294,8 +291,7 @@ def movefile(
         except OSError as e:
             if e.errno != errno.ENOENT:
                 writemsg(
-                    _("!!! Failed to remove hardlink temp file: %s\n")
-                    % (hardlink_tmp,),
+                    f"!!! Failed to remove hardlink temp file: {hardlink_tmp}\n",
                     noiselevel=-1,
                 )
                 writemsg(f"!!! {e}\n", noiselevel=-1)
@@ -311,7 +307,7 @@ def movefile(
                     os.rename(hardlink_tmp, dest)
                 except OSError as e:
                     writemsg(
-                        _("!!! Failed to rename %s to %s\n") % (hardlink_tmp, dest),
+                        f"!!! Failed to rename {hardlink_tmp} to {dest}\n",
                         noiselevel=-1,
                     )
                     writemsg(f"!!! {e}\n", noiselevel=-1)
@@ -334,8 +330,7 @@ def movefile(
             if e.errno != errno.EXDEV:
                 # Some random error.
                 writemsg(
-                    f"!!! {_('Failed to move %(src)s to %(dest)s')}\n"
-                    % {"src": src, "dest": dest},
+                    f"!!! Failed to move {src} to {dest}\n",
                     noiselevel=-1,
                 )
                 writemsg(f"!!! {e}\n", noiselevel=-1)
@@ -358,7 +353,7 @@ def movefile(
                     except SystemExit:
                         raise
                     except:
-                        msg = _(
+                        msg = (
                             "Failed to copy extended attributes. "
                             "In order to avoid this error, set "
                             'FEATURES="-xattr" in make.conf.'
@@ -372,8 +367,7 @@ def movefile(
                 success = True
             except Exception as e:
                 writemsg(
-                    f"!!! {_('copy %(src)s -> %(dest)s failed.')}\n"
-                    % {"src": src, "dest": dest},
+                    f"!!! copy {src} -> {dest} failed.\n",
                     noiselevel=-1,
                 )
                 writemsg(f"!!! {e}\n", noiselevel=-1)
@@ -388,13 +382,9 @@ def movefile(
             # we don't yet handle special, so we need to fall back to /bin/mv
             a = spawn([MOVE_BINARY, "-f", src, dest], env=os.environ)
             if a != os.EX_OK:
-                writemsg(_("!!! Failed to move special file:\n"), noiselevel=-1)
+                writemsg("!!! Failed to move special file:\n", noiselevel=-1)
                 writemsg(
-                    _("!!! '%(src)s' to '%(dest)s'\n")
-                    % {
-                        "src": src,
-                        "dest": dest,
-                    },
+                    f"!!! '{src}' to '{dest}'\n",
                     noiselevel=-1,
                 )
                 writemsg(f"!!! {a}\n", noiselevel=-1)
@@ -426,7 +416,7 @@ def movefile(
         try:
             newmtime = os.stat(dest).st_mtime_ns
         except OSError as e:
-            writemsg(_("!!! Failed to stat in movefile()\n"), noiselevel=-1)
+            writemsg("!!! Failed to stat in movefile()\n", noiselevel=-1)
             writemsg(f"!!! {dest}\n", noiselevel=-1)
             writemsg(f"!!! {e!s}\n", noiselevel=-1)
             return None

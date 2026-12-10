@@ -13,7 +13,6 @@ import logging
 import os
 
 from portage.data import ostype
-from portage.localization import _
 from portage.util import writemsg_level
 
 
@@ -86,7 +85,7 @@ def linux_ro_checker(dir_list):
     # filesystems and return.
     except OSError:
         writemsg_level(
-            _("!!! /proc/self/mountinfo cannot be read"),
+            "!!! /proc/self/mountinfo cannot be read",
             level=logging.WARNING,
             noiselevel=-1,
         )
@@ -94,8 +93,7 @@ def linux_ro_checker(dir_list):
 
     for line in invalids:
         writemsg_level(
-            _("!!! /proc/self/mountinfo contains unrecognized line: %s\n")
-            % line.rstrip(),
+            f"!!! /proc/self/mountinfo contains unrecognized line: {line.rstrip()}\n",
             level=logging.WARNING,
             noiselevel=-1,
         )

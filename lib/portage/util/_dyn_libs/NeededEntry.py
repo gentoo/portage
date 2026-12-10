@@ -2,7 +2,6 @@
 # Distributed under the terms of the GNU General Public License v2
 
 from portage.exception import InvalidData
-from portage.localization import _
 
 
 class NeededEntry:
@@ -41,9 +40,7 @@ class NeededEntry:
         """
         fields = line.split(";")
         if len(fields) < cls._MIN_FIELDS:
-            raise InvalidData(
-                _("Wrong number of fields " "in %s: %s\n\n") % (filename, line)
-            )
+            raise InvalidData(f"Wrong number of fields in {filename}: {line}\n\n")
 
         obj = cls()
         # Extra fields may exist (for future extensions).

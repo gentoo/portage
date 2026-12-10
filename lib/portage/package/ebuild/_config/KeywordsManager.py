@@ -8,7 +8,6 @@ import warnings
 
 import portage
 from portage.dep import ExtendedAtomDict
-from portage.localization import _
 from portage.package.ebuild._config.helper import ordered_by_atom_specificity
 from portage.repository.config import allow_profile_repo_deps
 from portage.util import grabdict_package, stack_lists
@@ -87,7 +86,7 @@ class KeywordsManager:
 
             if pkgdict and portage._internal_caller:
                 warnings.warn(
-                    _("%s is deprecated, use %s instead")
+                    "%s is deprecated, use %s instead"
                     % (user_kwrds_path, user_accept_kwrds_path),
                     UserWarning,
                 )

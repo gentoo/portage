@@ -63,7 +63,7 @@ async def _setup_locale(settings):
                 if await async_check_locale(silent=True, env=settings.environ()):
                     # TODO: output the following only once
                     # writemsg(
-                    #     _("!!! LC_CTYPE unsupported, using %s instead\n")
+                    #     "!!! LC_CTYPE unsupported, using %s instead\n"
                     #     % self.settings["LC_CTYPE"]
                     # )
                     break

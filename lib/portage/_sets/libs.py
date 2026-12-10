@@ -6,7 +6,6 @@ import shlex
 from portage._sets import SetConfigError, get_boolean
 from portage._sets.base import PackageSet
 from portage.exception import InvalidData
-from portage.localization import _
 
 
 class LibraryConsumerSet(PackageSet):
@@ -60,7 +59,7 @@ class LibraryFileConsumerSet(LibraryConsumerSet):
     def singleBuilder(cls, options, settings, trees):
         files = tuple(shlex.split(options.get("files", "")))
         if not files:
-            raise SetConfigError(_("no files given"))
+            raise SetConfigError("no files given")
         debug = get_boolean(options, "debug", False)
         return LibraryFileConsumerSet(trees["vartree"].dbapi, files, debug=debug)
 

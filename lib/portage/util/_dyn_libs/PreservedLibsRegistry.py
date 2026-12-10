@@ -9,7 +9,6 @@ import stat
 
 from portage import abssymlink
 from portage.exception import PermissionDenied
-from portage.localization import _
 from portage.locks import lockfile, unlockfile
 from portage.util import atomic_ofstream, writemsg_level
 from portage.versions import cpv_getkey
@@ -85,7 +84,7 @@ class PreservedLibsRegistry:
                 raise
             except Exception as e:
                 writemsg_level(
-                    _("!!! Error loading '%s': %s\n") % (self._filename, e),
+                    f"!!! Error loading '{self._filename}': {e}\n",
                     level=logging.ERROR,
                     noiselevel=-1,
                 )

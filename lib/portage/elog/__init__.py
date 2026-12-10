@@ -8,7 +8,6 @@ from portage.const import EBUILD_PHASES
 from portage.elog.filtering import filter_loglevels
 from portage.elog.messages import collect_ebuild_messages, collect_messages
 from portage.exception import AlarmSignal, PortageException
-from portage.localization import _
 from portage.process import atexit_register
 
 
@@ -173,7 +172,7 @@ def elog_process(cpv, mysettings, phasefilter=None):
                     atexit_register(m.finalize)
             except (ImportError, AttributeError) as e:
                 writemsg(
-                    _(
+                    (
                         "!!! Error while importing logging modules "
                         'while loading "mod_%s":\n'
                     )

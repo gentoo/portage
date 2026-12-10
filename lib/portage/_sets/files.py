@@ -12,7 +12,6 @@ from portage._sets.base import EditablePackageSet, PackageSet
 from portage.const import USER_CONFIG_PATH, VCS_DIRS, WORLD_FILE, WORLD_SETS_FILE
 from portage.env.loaders import ItemFileLoader, KeyListFileLoader
 from portage.env.validators import ValidAtomValidator
-from portage.localization import _
 from portage.locks import lockfile, unlockfile
 from portage.util import ensure_dirs, grabfile, normalize_path, write_atomic
 
@@ -38,7 +37,7 @@ class StaticFileSet(EditablePackageSet):
         self.loader = ItemFileLoader(self._filename, self._validate)
         if greedy and not dbapi:
             self.errors.append(
-                _(
+                (
                     "%s configured as greedy set, but no dbapi instance passed in constructor"
                 )
                 % self._filename
@@ -110,7 +109,7 @@ class StaticFileSet(EditablePackageSet):
 
     def singleBuilder(self, options, settings, trees):
         if "filename" not in options:
-            raise SetConfigError(_("no filename specified"))
+            raise SetConfigError("no filename specified")
         greedy = get_boolean(options, "greedy", False)
         filename = options["filename"]
         # look for repository path variables
@@ -123,7 +122,7 @@ class StaticFileSet(EditablePackageSet):
                 )
             except KeyError:
                 raise SetConfigError(
-                    _("Could not find repository '%s'") % match.groupdict()["reponame"]
+                    f"Could not find repository '{match.groupdict()['reponame']}'"
                 )
         return StaticFileSet(filename, greedy=greedy, dbapi=trees["vartree"].dbapi)
 
@@ -137,7 +136,7 @@ class StaticFileSet(EditablePackageSet):
         )
         name_pattern = options.get("name_pattern", "${name}")
         if "$name" not in name_pattern and "${name}" not in name_pattern:
-            raise SetConfigError(_("name_pattern doesn't include ${name} placeholder"))
+            raise SetConfigError("name_pattern doesn't include ${name} placeholder")
         greedy = get_boolean(options, "greedy", False)
         # look for repository path variables
         match = self._repopath_match.match(directory)
@@ -149,16 +148,14 @@ class StaticFileSet(EditablePackageSet):
                 )
             except KeyError:
                 raise SetConfigError(
-                    _("Could not find repository '%s'") % match.groupdict()["reponame"]
+                    f"Could not find repository '{match.groupdict()['reponame']}'"
                 )
 
         try:
             directory.encode("utf-8", "strict")
         except UnicodeEncodeError:
             raise SetConfigError(
-                _(
-                    "Directory path contains invalid character(s) for encoding '%s': '%s'"
-                )
+                ("Directory path contains invalid character(s) for encoding '%s': '%s'")
                 % ("utf-8", directory)
             )
 
@@ -211,7 +208,7 @@ class ConfigFileSet(PackageSet):
 
     def singleBuilder(self, options, settings, trees):
         if "filename" not in options:
-            raise SetConfigError(_("no filename specified"))
+            raise SetConfigError("no filename specified")
         return ConfigFileSet(options["filename"])
 
     singleBuilder = classmethod(singleBuilder)
@@ -223,7 +220,7 @@ class ConfigFileSet(PackageSet):
         )
         name_pattern = options.get("name_pattern", "sets/package_$suffix")
         if "$suffix" not in name_pattern and "${suffix}" not in name_pattern:
-            raise SetConfigError(_("name_pattern doesn't include $suffix placeholder"))
+            raise SetConfigError("name_pattern doesn't include $suffix placeholder")
         for suffix in ["keywords", "use", "mask", "unmask"]:
             myname = name_pattern.replace("$suffix", suffix)
             myname = myname.replace("${suffix}", suffix)

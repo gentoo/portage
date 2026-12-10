@@ -14,7 +14,6 @@ from urllib.request import urlopen as urllib_request_urlopen
 import portage
 from portage.const import PRIVATE_PATH
 from portage.dep import _slot_separator
-from portage.localization import _
 from portage.util import grabfile
 from portage.versions import pkgsplit, vercmp
 
@@ -223,7 +222,7 @@ def getText(node, format, textfd=None):  # pylint: disable=redefined-builtin
             elif subnode.nodeName == "#text":
                 textfd.write(subnode.data)
             else:
-                raise GlsaFormatException(_("Invalid Tag found: "), subnode.nodeName)
+                raise GlsaFormatException("Invalid Tag found: ", subnode.nodeName)
     if returnNone:
         return None
     rValue = textfd.getvalue()
@@ -268,9 +267,7 @@ def makeAtom(pkgname, versionNode):
     if rangetype in opMapping:
         op = opMapping[rangetype]
     else:
-        raise GlsaFormatException(
-            _(f"Invalid range found for '{pkgname}': {rangetype}")
-        )
+        raise GlsaFormatException(f"Invalid range found for '{pkgname}': {rangetype}")
     version = getText(versionNode, format="strip")
     rValue = f"{op}{pkgname}-{version}"
     try:
@@ -298,7 +295,7 @@ def makeVersion(versionNode):
     if rangetype in opMapping:
         op = opMapping[rangetype]
     else:
-        raise GlsaFormatException(_(f"Invalid range found: {rangetype}"))
+        raise GlsaFormatException(f"Invalid range found: {rangetype}")
     version = getText(versionNode, format="strip")
     rValue = f"{op}{version}"
     try:
@@ -515,7 +512,7 @@ class Glsa:
             self.type = "file"
         else:
             raise GlsaArgumentException(
-                _(f"Given ID {myid} isn't a valid GLSA ID or filename.")
+                f"Given ID {myid} isn't a valid GLSA ID or filename."
             )
         self.nr = myid
         self.config = myconfig
@@ -569,9 +566,7 @@ class Glsa:
         myroot = self.DOM.getElementsByTagName("glsa")[0]
         if self.type == "id" and myroot.getAttribute("id") != self.nr:
             raise GlsaFormatException(
-                _(
-                    f"filename and internal id don't match: {myroot.getAttribute('id')} != {self.nr}"
-                )
+                f"filename and internal id don't match: {myroot.getAttribute('id')} != {self.nr}"
             )
 
         # the simple (single, required, top-level, #PCDATA) tags first
@@ -647,9 +642,9 @@ class Glsa:
             try:
                 name = portage.dep.Atom(name)
             except portage.exception.InvalidAtom:
-                raise GlsaFormatException(_(f"invalid package name: {name}"))
+                raise GlsaFormatException(f"invalid package name: {name}")
             if name != name.cp:
-                raise GlsaFormatException(_(f"invalid package name: {name}"))
+                raise GlsaFormatException(f"invalid package name: {name}")
             name = name.cp
             if name not in self.packages:
                 self.packages[name] = []
@@ -690,9 +685,9 @@ class Glsa:
                 f"GLSA {self.nr}: ",
                 f"{self.title}".center(width),
                 "=" * width,
-                wrap(self.synopsis, width, caption=_("Synopsis:         ")),
-                _(f"Announced on:      {self.announced}"),
-                _(f"Last revised on:   {self.revised} : %{self.count}\n"),
+                wrap(self.synopsis, width, caption="Synopsis:         "),
+                f"Announced on:      {self.announced}",
+                f"Last revised on:   {self.revised} : %{self.count}\n",
             )
         )
         outstream.write(buffer)
@@ -702,31 +697,31 @@ class Glsa:
                 for path in pkg:
                     vul_vers = ", ".join(path["vul_vers"])
                     unaff_vers = ", ".join(path["unaff_vers"])
-                    outstream.write(_(f"Affected package:  {k}\n"))
-                    outstream.write(_("Affected archs:    "))
+                    outstream.write(f"Affected package:  {k}\n")
+                    outstream.write("Affected archs:    ")
                     if path["arch"] == "*":
-                        outstream.write(_("All\n"))
+                        outstream.write("All\n")
                     else:
                         outstream.write(f"{path['arch']}\n")
-                    outstream.write(_(f"Vulnerable:        {vul_vers}\n"))
-                    outstream.write(_(f"Unaffected:        {unaff_vers}\n\n"))
+                    outstream.write(f"Vulnerable:        {vul_vers}\n")
+                    outstream.write(f"Unaffected:        {unaff_vers}\n\n")
         elif self.glsatype == "infrastructure":
             pass
         if len(self.bugs) > 0:
-            outstream.write(_(f"\nRelated bugs:      {', '.join(self.bugs)}\n"))
+            outstream.write(f"\nRelated bugs:      {', '.join(self.bugs)}\n")
         if self.background:
-            bg = wrap(self.background, width, caption=_("Background:       "))
+            bg = wrap(self.background, width, caption="Background:       ")
             outstream.write(f"\n{bg}")
         myreferences = " ".join(
             r.replace(" ", SPACE_ESCAPE) + NEWLINE_ESCAPE for r in self.references
         )
         buffer = "\n".join(
             (
-                wrap(self.description, width, caption=_("Description:      ")),
-                wrap(self.impact_text, width, caption=_("Impact:           ")),
-                wrap(self.workaround, width, caption=_("Workaround:       ")),
-                wrap(self.resolution, width, caption=_("Resolution:       ")),
-                wrap(myreferences, width, caption=_("References:       ")),
+                wrap(self.description, width, caption="Description:      "),
+                wrap(self.impact_text, width, caption="Impact:           "),
+                wrap(self.workaround, width, caption="Workaround:       "),
+                wrap(self.resolution, width, caption="Resolution:       "),
+                wrap(myreferences, width, caption="References:       "),
             )
         )
         outstream.write(f"\n{buffer}\n")

@@ -13,7 +13,6 @@ from portage.const import EPREFIX
 from portage.dep.soname.multilib_category import compute_multilib_category
 from portage.dep.soname.SonameAtom import SonameAtom
 from portage.exception import CommandNotFound, InvalidData
-from portage.localization import _
 from portage.util import (
     getlibpaths,
     grabfile,
@@ -362,7 +361,7 @@ class LinkageMapELF:
                         if isinstance(l, bytes):
                             l = l.decode("utf-8", "replace")
                         writemsg_level(
-                            _(
+                            (
                                 "\nError decoding characters "
                                 "returned from scanelf: %s\n\n"
                             )
@@ -444,7 +443,7 @@ class LinkageMapELF:
                 # os.stat() will raise "TypeError: must be encoded string
                 # without NULL bytes, not str" in this case.
                 writemsg_level(
-                    _("\nLine contains null byte(s) " "in %s: %s\n\n") % (location, l),
+                    f"\nLine contains null byte(s) in {location}: {l}\n\n",
                     level=logging.ERROR,
                     noiselevel=-1,
                 )
@@ -674,7 +673,7 @@ class LinkageMapELF:
                             # a library's directory.  We could catalog symlinks in
                             # LinkageMap to avoid checking for this edge case here.
                             writemsg_level(
-                                _("Found provider outside of findProviders:")
+                                "Found provider outside of findProviders:"
                                 + (
                                     " %s -> %s %s\n"
                                     % (
@@ -696,7 +695,7 @@ class LinkageMapELF:
                     ):
                         writemsg_level(
                             (
-                                _(
+                                (
                                     "Broken symlink or missing/bad soname: "
                                     + "%(dir_soname)s -> %(cachedKey)s "
                                     + "with soname %(cachedSoname)s but expecting %(soname)s"
@@ -728,13 +727,13 @@ class LinkageMapELF:
                         if debug:
                             if not os.path.isfile(lib):
                                 writemsg_level(
-                                    _("Missing library:") + f" {lib}\n",
+                                    "Missing library:" + f" {lib}\n",
                                     level=logging.DEBUG,
                                     noiselevel=-1,
                                 )
                             else:
                                 writemsg_level(
-                                    _("Possibly missing symlink:")
+                                    "Possibly missing symlink:"
                                     + f"{os.path.join(os.path.dirname(lib), soname)}\n",
                                     level=logging.DEBUG,
                                     noiselevel=-1,

@@ -1,0 +1,3 @@
+Remove the iteritems(), iterkeys() and itervalues() methods of the mapping classes in portage.cache, portage.dep.ExtendedAtomDict and portage.config. Use items(), keys() and values().
+
+portage.localization._() is deprecated. It is a stub that returns its argument unchanged, and Portage has no message catalogs.
