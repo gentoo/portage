@@ -1,9 +1,7 @@
-# Copyright 2025 Gentoo Authors
+# Copyright 2025-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import os
-
-import pytest
 
 from portage.tests import CommandStep, FunctionStep
 from portage.tests.emaint.EmaintTestCase import EmaintTestCase
@@ -177,7 +175,6 @@ class EmaintWorldTestCase(EmaintTestCase):
 
         self.runEmaintTest(steps, playground)
 
-    @pytest.mark.xfail()
     def testWorldValid(self):
         ebuilds = {
             "app-misc/A-1.0": {},
@@ -213,7 +210,7 @@ class EmaintWorldTestCase(EmaintTestCase):
             ),
             FunctionStep(
                 function=lambda i: self.assertFalse(
-                    self.in_world(playground, "app-misc/B"), f"step {i}"
+                    self.in_world(playground, "app/misc/B"), f"step {i}"
                 ),
             ),
             CommandStep(

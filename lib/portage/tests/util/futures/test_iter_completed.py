@@ -1,13 +1,7 @@
-# Copyright 2018-2023 Gentoo Authors
+# Copyright 2018-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
-import functools
-import time
-
-import pytest
-
 from portage.tests import TestCase
-from portage.util._async.ForkProcess import ForkProcess
 from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.futures import asyncio
 from portage.util.futures.iter_completed import (
@@ -16,45 +10,40 @@ from portage.util.futures.iter_completed import (
 )
 
 
-class SleepProcess(ForkProcess):
-    __slots__ = ("future", "seconds")
-
-    def _start(self):
-        self.target = functools.partial(time.sleep, self.seconds)
-        self.addExitListener(self._future_done)
-        ForkProcess._start(self)
-
-    def _future_done(self, task):
-        if not self.future.cancelled():
-            self.future.set_result(self.seconds)
-
-
 class IterCompletedTestCase(TestCase):
-    # Mark this as todo, since we don't want to fail if heavy system load causes
-    # the tasks to finish in an unexpected order.
-    @pytest.mark.xfail(strict=False)
     def testIterCompleted(self):
         loop = global_event_loop()
-        tasks = [
-            SleepProcess(seconds=0.200),
-            SleepProcess(seconds=0.100),
-            SleepProcess(seconds=0.001),
-        ]
+        futures = [loop.create_future() for _ in range(3)]
 
-        expected_order = sorted(task.seconds for task in tasks)
+        # Complete the futures in the reverse of the order they were
+        # submitted in. Each one is completed only after the consumer has
+        # received the one after it, so the order does not depend on timing.
+        futures[2].set_result(2)
 
-        def future_generator():
-            for task in tasks:
-                task.future = loop.create_future()
-                task.scheduler = loop
-                task.start()
-                yield task.future
+        # If iter_completed waited for the futures in submission order,
+        # it would wait forever. Cancel them so that the test errors out
+        # instead of hanging.
+        def cancel_all():
+            for future in futures:
+                future.cancel()
 
-        for seconds, future in zip(
-            expected_order,
-            iter_completed(future_generator(), max_jobs=True, max_load=None, loop=loop),
-        ):
-            self.assertEqual(seconds, future.result())
+        timeout = loop.call_later(10, cancel_all)
+
+        # max_load=True disables the load limit, so all three futures are
+        # waited on at once even when the load is high (pytest -n).
+        received = []
+        try:
+            for future in iter_completed(
+                futures, max_jobs=True, max_load=True, loop=loop
+            ):
+                i = future.result()
+                received.append(i)
+                if i > 0:
+                    futures[i - 1].set_result(i - 1)
+        finally:
+            timeout.cancel()
+
+        self.assertEqual(received, [2, 1, 0])
 
     def testAsyncCancel(self):
         loop = global_event_loop()
