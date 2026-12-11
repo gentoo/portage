@@ -1,0 +1,1 @@
+quickpkg: Fix a crash when reporting packages that could not be found.
