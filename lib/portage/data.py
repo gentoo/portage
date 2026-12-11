@@ -8,7 +8,6 @@ import platform
 import pwd
 
 import portage
-from portage.localization import _
 
 ostype = platform.system()
 userland = "GNU"
@@ -31,7 +30,7 @@ if not lchown:
 
             writemsg(
                 colorize("BAD", "!!!")
-                + _(
+                + (
                     " It seems that os.lchown does not"
                     " exist.  Please rebuild python.\n"
                 ),
@@ -185,14 +184,12 @@ def _get_global(k):
             and _get_global("_portage_grpname") == "root"
         ):
             writemsg(
-                colorize("BAD", _("portage: 'portage' user or group missing.")) + "\n",
+                colorize("BAD", "portage: 'portage' user or group missing.") + "\n",
                 noiselevel=-1,
             )
             writemsg(
-                _(
-                    "         For the defaults, line 1 goes into passwd, "
-                    "and 2 into group.\n"
-                ),
+                "         For the defaults, line 1 goes into passwd, "
+                "and 2 into group.\n",
                 noiselevel=-1,
             )
             writemsg(

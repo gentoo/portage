@@ -6,7 +6,6 @@ __all__ = ("features_set",)
 import logging
 
 from portage.const import SUPPORTED_FEATURES
-from portage.localization import _
 from portage.output import colorize
 from portage.util import writemsg_level
 
@@ -96,7 +95,7 @@ class features_set:
                     writemsg_level(
                         colorize(
                             "BAD",
-                            _("FEATURES variable contains unknown value(s): %s")
+                            "FEATURES variable contains unknown value(s): %s"
                             % ", ".join(sorted(unknown_features)),
                         )
                         + "\n",

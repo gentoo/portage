@@ -9,7 +9,6 @@ import json
 
 import portage
 from portage.data import portage_gid, uid
-from portage.localization import _
 from portage.util import apply_secpass_permissions, atomic_ofstream, writemsg
 
 _MTIMEDBKEYS = {
@@ -56,7 +55,7 @@ class MtimeDB(dict):
             if getattr(e, "errno", None) in (errno.ENOENT, errno.EACCES):
                 pass
             else:
-                writemsg(_(f"!!! Error loading '{filename}': {e}\n"), noiselevel=-1)
+                writemsg(f"!!! Error loading '{filename}': {e}\n", noiselevel=-1)
         finally:
             if f is not None:
                 f.close()
@@ -72,7 +71,7 @@ class MtimeDB(dict):
             except SystemExit:
                 raise
             except Exception as e:
-                writemsg(_(f"!!! Error loading '{filename}': {e}\n"), noiselevel=-1)
+                writemsg(f"!!! Error loading '{filename}': {e}\n", noiselevel=-1)
 
         if "old" in d:
             d["updates"] = d["old"]
@@ -86,7 +85,7 @@ class MtimeDB(dict):
             d.setdefault(k, {})
 
         for k in set(d.keys()) - _MTIMEDBKEYS:
-            writemsg(_(f"Deleting invalid mtimedb key: {k}\n"))
+            writemsg(f"Deleting invalid mtimedb key: {k}\n")
             del d[k]
         self.update(d)
         self._clean_data = copy.deepcopy(d)

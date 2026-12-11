@@ -175,10 +175,7 @@ class database:
     def has_key(self, cpv):
         return cpv in self
 
-    def iterkeys(self):
-        return iter(self)
-
-    def iteritems(self):
+    def items(self):
         for x in self:
             yield (x, self[x])
 
@@ -217,14 +214,8 @@ class database:
         return self.has_key(cpv)
 
     def __iter__(self):
-        """This method should always be overridden.  It is provided only for
-        backward compatibility with modules that override iterkeys instead.  It
-        will automatically raise a NotImplementedError if iterkeys has not been
-        overridden."""
-        if self.iterkeys is database.iterkeys:
-            # prevent a possible recursive loop
-            raise NotImplementedError(self)
-        return iter(self.keys())
+        """This method should always be overridden."""
+        raise NotImplementedError(self)
 
     def get(self, k, x=None):
         try:
@@ -262,8 +253,8 @@ class database:
             entry["_eclasses_"] = update
         return True
 
-    keys = __iter__
-    items = iteritems
+    def keys(self):
+        return iter(self)
 
 
 _keysorter = operator.itemgetter(0)
@@ -276,7 +267,7 @@ def serialize_eclasses(eclass_dict, chf_type="mtime", paths=True):
 	isn't currently written, but the capability to read it is already built
 	in.
 	return "\t".join(["%s\t%s" % (k, str(v)) \
-		for k, v in eclass_dict.iteritems()])
+		for k, v in eclass_dict.items()])
 	"""
     if not eclass_dict:
         return ""

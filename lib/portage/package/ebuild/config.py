@@ -54,7 +54,6 @@ from portage.eapi import (
 )
 from portage.env.loaders import KeyValuePairFileLoader
 from portage.exception import InvalidDependString, PortageException
-from portage.localization import _
 from portage.output import colorize
 from portage.package.ebuild._config import special_env_vars
 from portage.package.ebuild._config.env_var_validation import validate_cmd_var
@@ -428,7 +427,7 @@ class config:
             if make_conf_count == 2:
                 writemsg(
                     "!!! %s\n"
-                    % _("Found 2 make.conf files, using both '%s' and '%s'")
+                    % "Found 2 make.conf files, using both '%s' and '%s'"
                     % tuple(make_conf_paths),
                     noiselevel=-1,
                 )
@@ -490,7 +489,7 @@ class config:
                 # old software.
                 writemsg(
                     "!!! %s\n"
-                    % _(
+                    % (
                         "Found obsolete make.globals file: "
                         "'%s', (using '%s' instead)"
                     )
@@ -644,8 +643,7 @@ class config:
                         new_ov.append(shlex.quote(ov))
                     else:
                         writemsg(
-                            _("!!! Invalid PORTDIR_OVERLAY" " (not a dir): '%s'\n")
-                            % ov,
+                            f"!!! Invalid PORTDIR_OVERLAY (not a dir): '{ov}'\n",
                             noiselevel=-1,
                         )
 
@@ -990,10 +988,7 @@ class config:
                     else:
                         # TODO: bail out?
                         writemsg(
-                            (
-                                _("!!! package.provided not allowed in EAPI %s: ")
-                                % x.eapi
-                            )
+                            f"!!! package.provided not allowed in EAPI {x.eapi}: "
                             + x.location
                             + "\n",
                             noiselevel=-1,
@@ -1005,7 +1000,7 @@ class config:
                 myline = pkgprovidedlines[x]
                 if not isvalidatom("=" + myline):
                     writemsg(
-                        _("Invalid package name in package.provided: %s\n") % myline,
+                        f"Invalid package name in package.provided: {myline}\n",
                         noiselevel=-1,
                     )
                     has_invalid_data = True
@@ -1014,7 +1009,7 @@ class config:
                 cpvr = catpkgsplit(pkgprovidedlines[x])
                 if not cpvr or cpvr[0] == "null":
                     writemsg(
-                        _("Invalid package name in package.provided: ")
+                        "Invalid package name in package.provided: "
                         + pkgprovidedlines[x]
                         + "\n",
                         noiselevel=-1,
@@ -1024,7 +1019,7 @@ class config:
                     continue
             if has_invalid_data:
                 writemsg(
-                    _("See portage(5) for correct package.provided usage.\n"),
+                    "See portage(5) for correct package.provided usage.\n",
                     noiselevel=-1,
                 )
             self.pprovideddict = {}
@@ -1113,7 +1108,7 @@ class config:
                     self[var] = str(int(self.get(var, default_val)))
                 except ValueError:
                     writemsg(
-                        _(
+                        (
                             "!!! %s='%s' is not a valid integer.  "
                             "Falling back to %s.\n"
                         )
@@ -1253,7 +1248,7 @@ class config:
                 if not valid:
                     if v_split:
                         writemsg_level(
-                            _("%s setting is invalid: '%s'\n") % (k, v),
+                            f"{k} setting is invalid: '{v}'\n",
                             level=logging.ERROR,
                             noiselevel=-1,
                         )
@@ -1266,7 +1261,7 @@ class config:
                         if not default_valid:
                             if v_split:
                                 writemsg_level(
-                                    _(
+                                    (
                                         "%s setting from make.globals"
                                         + " is invalid: '%s'\n"
                                     )
@@ -1314,7 +1309,7 @@ class config:
                 ensure_dirs(mydir, gid=gid, mode=mode, mask=modemask)
             except PortageException as e:
                 writemsg(
-                    _("!!! Directory initialization failed: '%s'\n") % mydir,
+                    f"!!! Directory initialization failed: '{mydir}'\n",
                     noiselevel=-1,
                 )
                 writemsg(f"!!! {e!s}\n", noiselevel=-1)
@@ -1417,10 +1412,8 @@ class config:
         archlist = self.archlist()
         if not archlist:
             writemsg(
-                _(
-                    "--- 'profiles/arch.list' is empty or "
-                    "not available. Empty ebuild repository?\n"
-                ),
+                "--- 'profiles/arch.list' is empty or "
+                "not available. Empty ebuild repository?\n",
                 noiselevel=1,
             )
         else:
@@ -1431,7 +1424,7 @@ class config:
                     and group not in ("*", "~*", "**")
                 ):
                     writemsg(
-                        _("!!! INVALID ACCEPT_KEYWORDS: %s\n") % str(group),
+                        f"!!! INVALID ACCEPT_KEYWORDS: {group!s}\n",
                         noiselevel=-1,
                     )
 
@@ -1468,20 +1461,16 @@ class config:
                 )
 
             writemsg(
-                _(
-                    "\n\n!!! %s is not a symlink and will probably prevent most merges.\n"
-                )
+                ("\n\n!!! %s is not a symlink and will probably prevent most merges.\n")
                 % abs_profile_path,
                 noiselevel=-1,
             )
             writemsg(
-                _("!!! It should point into a profile within %s/profiles/\n")
+                "!!! It should point into a profile within %s/profiles/\n"
                 % self["PORTDIR"]
             )
             writemsg(
-                _(
-                    "!!! (You can safely ignore this message when syncing. It's harmless.)\n\n\n"
-                )
+                "!!! (You can safely ignore this message when syncing. It's harmless.)\n\n\n"
             )
 
         abs_user_virtuals = os.path.join(self["PORTAGE_CONFIGROOT"], USER_VIRTUALS_FILE)
@@ -1504,25 +1493,21 @@ class config:
                 # to the user.
                 writemsg(
                     colorize(
-                        "BAD", _("!!! Problem with sandbox" " binary. Disabling...\n\n")
+                        "BAD", "!!! Problem with sandbox" " binary. Disabling...\n\n"
                     ),
                     noiselevel=-1,
                 )
 
         if "fakeroot" in self.features and not fakeroot_capable:
             writemsg(
-                _(
-                    "!!! FEATURES=fakeroot is enabled, but the "
-                    "fakeroot binary is not installed.\n"
-                ),
+                "!!! FEATURES=fakeroot is enabled, but the "
+                "fakeroot binary is not installed.\n",
                 noiselevel=-1,
             )
 
         if "webrsync-gpg" in self.features:
             writemsg(
-                _(
-                    "!!! FEATURES=webrsync-gpg is deprecated, see the make.conf(5) man page.\n"
-                ),
+                "!!! FEATURES=webrsync-gpg is deprecated, see the make.conf(5) man page.\n",
                 noiselevel=-1,
             )
 
@@ -1531,27 +1516,23 @@ class config:
 
             if "userpriv" in self.features:
                 writemsg(
-                    _(
-                        "!!! FEATURES=userpriv is enabled, but "
-                        "os.setgroups is not available.\n"
-                    ),
+                    "!!! FEATURES=userpriv is enabled, but "
+                    "os.setgroups is not available.\n",
                     noiselevel=-1,
                 )
                 warning_shown = True
 
             if "userfetch" in self.features:
                 writemsg(
-                    _(
-                        "!!! FEATURES=userfetch is enabled, but "
-                        "os.setgroups is not available.\n"
-                    ),
+                    "!!! FEATURES=userfetch is enabled, but "
+                    "os.setgroups is not available.\n",
                     noiselevel=-1,
                 )
                 warning_shown = True
 
             if warning_shown and platform.python_implementation() == "PyPy":
                 writemsg(
-                    _("!!! See https://bugs.pypy.org/issue833 for details.\n"),
+                    "!!! See https://bugs.pypy.org/issue833 for details.\n",
                     noiselevel=-1,
                 )
 
@@ -1632,14 +1613,14 @@ class config:
 
     def modifying(self):
         if self.locked:
-            raise Exception(_("Configuration is locked."))
+            raise Exception("Configuration is locked.")
 
     def backup_changes(self, key=None):
         self.modifying()
         if key and key in self.configdict["env"]:
             self.backupenv[key] = copy.deepcopy(self.configdict["env"][key])
         else:
-            raise KeyError(_("No such key defined in environment: %s") % key)
+            raise KeyError(f"No such key defined in environment: {key}")
 
     def reset(self, keeping_pkg=0, use_cache=None):
         """
@@ -2742,8 +2723,7 @@ class config:
                     self._accept_chost_re = re.compile(rf"^{accept_chost[0]}$")
                 except re.error as e:
                     writemsg(
-                        _("!!! Invalid ACCEPT_CHOSTS value: '%s': %s\n")
-                        % (accept_chost[0], e),
+                        f"!!! Invalid ACCEPT_CHOSTS value: '{accept_chost[0]}': {e}\n",
                         noiselevel=-1,
                     )
                     self._accept_chost_re = re.compile("^$")
@@ -2752,7 +2732,7 @@ class config:
                     self._accept_chost_re = re.compile(rf"^({'|'.join(accept_chost)})$")
                 except re.error as e:
                     writemsg(
-                        _("!!! Invalid ACCEPT_CHOSTS value: '%s': %s\n")
+                        "!!! Invalid ACCEPT_CHOSTS value: '%s': %s\n"
                         % (" ".join(accept_chost), e),
                         noiselevel=-1,
                     )
@@ -2880,8 +2860,7 @@ class config:
                         writemsg(
                             colorize(
                                 "BAD",
-                                _("%s values should not start with a '+': %s")
-                                % (mykey, x),
+                                f"{mykey} values should not start with a '+': {x}",
                             )
                             + "\n",
                             noiselevel=-1,
@@ -2990,7 +2969,7 @@ class config:
                     writemsg(
                         colorize(
                             "BAD",
-                            _("USE flags should not start " "with a '+': %s\n") % x,
+                            f"USE flags should not start with a '+': {x}\n",
                         ),
                         noiselevel=-1,
                     )
@@ -3048,7 +3027,7 @@ class config:
                             writemsg(
                                 colorize(
                                     "BAD",
-                                    _(
+                                    (
                                         "Invalid '+' "
                                         "operator in non-incremental variable "
                                         "'%s': '%s'\n"
@@ -3062,7 +3041,7 @@ class config:
                             writemsg(
                                 colorize(
                                     "BAD",
-                                    _(
+                                    (
                                         "Invalid '+' "
                                         "operator in incremental variable "
                                         "'%s': '%s'\n"
@@ -3077,7 +3056,7 @@ class config:
                             writemsg(
                                 colorize(
                                     "BAD",
-                                    _(
+                                    (
                                         "Invalid '-' "
                                         "operator in non-incremental variable "
                                         "'%s': '%s'\n"
@@ -3192,7 +3171,7 @@ class config:
                 raise
             else:
                 warnings.warn(
-                    _("Passing nonexistent key %r to %s is deprecated. Use %s instead.")
+                    "Passing nonexistent key %r to %s is deprecated. Use %s instead."
                     % (
                         key,
                         "portage.package.ebuild.config.config.__getitem__",
@@ -3242,7 +3221,7 @@ class config:
         deprecated_key = self._deprecated_keys.get(mykey)
         if deprecated_key is not None:
             value = self._getitem(deprecated_key)
-            # warnings.warn(_("Key %s has been renamed to %s. Please ",
+            # warnings.warn(("Key %s has been renamed to %s. Please "
             # 	"update your configuration") % (deprecated_key, mykey),
             # 	UserWarning)
             return value
@@ -3293,10 +3272,7 @@ class config:
             keys.update(d)
         return iter(keys)
 
-    def iterkeys(self):
-        return iter(self)
-
-    def iteritems(self):
+    def items(self):
         for k in self:
             yield (k, self._getitem(k))
 
@@ -3341,12 +3317,12 @@ class config:
                 filter_calling_env = True
 
         environ_whitelist = self._environ_whitelist
-        for x, myvalue in self.iteritems():
+        for x, myvalue in self.items():
             if x in environ_filter:
                 continue
             if not isinstance(myvalue, str):
                 writemsg(
-                    _("!!! Non-string value in config: %s=%s\n") % (x, myvalue),
+                    f"!!! Non-string value in config: {x}={myvalue}\n",
                     noiselevel=-1,
                 )
                 continue
@@ -3502,9 +3478,7 @@ class config:
                         self._selinux_enabled = 0
                 else:
                     writemsg(
-                        _(
-                            "!!! SELinux module not found. Please verify that it was installed.\n"
-                        ),
+                        "!!! SELinux module not found. Please verify that it was installed.\n",
                         noiselevel=-1,
                     )
                     self._selinux_enabled = 0
@@ -3512,4 +3486,3 @@ class config:
         return self._selinux_enabled
 
     keys = __iter__
-    items = iteritems

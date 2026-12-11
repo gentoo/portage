@@ -24,7 +24,6 @@ from portage.eapi import (
     eapi_has_repo_deps,
 )
 from portage.env.loaders import KeyValuePairFileLoader
-from portage.localization import _
 from portage.package.ebuild.fetch import _hide_url_passwd
 from portage.util import (
     _recursive_file_list,
@@ -379,7 +378,7 @@ class RepoConfig:
                     v = int(v)
                 except (OverflowError, ValueError):
                     writemsg(
-                        _("!!! Invalid %s setting for repo" " %s: %s\n") % (k, name, v),
+                        f"!!! Invalid {k} setting for repo {name}: {v}\n",
                         noiselevel=-1,
                     )
                     v = None
@@ -530,7 +529,7 @@ class RepoConfig:
                 if eapi != layout_data.get("profile_eapi_when_unspecified", eapi):
                     warnings.warn(
                         (
-                            _(
+                            (
                                 "Repository named '%(repo_name)s' specifies "
                                 "'profile_eapi_when_unspecified' setting that will "
                                 "be ignored because it conflicts with the default "
@@ -817,7 +816,7 @@ class RepoConfigLoader:
             # File "/usr/lib/python3.2/shlex.py", line 168, in read_token
             # 	raise ValueError("No closing quotation")
             writemsg(
-                _("!!! Invalid PORTDIR_OVERLAY:" " %s: %s\n") % (e, portdir_overlay),
+                f"!!! Invalid PORTDIR_OVERLAY: {e}: {portdir_overlay}\n",
                 noiselevel=-1,
             )
             port_ov = []
@@ -930,7 +929,7 @@ class RepoConfigLoader:
                 else:
                     if not portage._sync_mode:
                         writemsg(
-                            _("!!! Invalid PORTDIR_OVERLAY (not a dir): '%s'\n") % ov,
+                            f"!!! Invalid PORTDIR_OVERLAY (not a dir): '{ov}'\n",
                             noiselevel=-1,
                         )
 
@@ -970,7 +969,7 @@ class RepoConfigLoader:
                         _warned_module_options.add(module_option)
                         writemsg_level(
                             "!!! %s\n"
-                            % _(
+                            % (
                                 "Sync module '%s' declares built-in repos.conf "
                                 "option '%s'; ignoring the module-specific "
                                 "declaration."
@@ -1023,9 +1022,7 @@ class RepoConfigLoader:
         try:
             self._parse(paths, prepos, settings.local_config, default_opts)
         except ConfigParserError as e:
-            writemsg(
-                _("!!! Error while reading repo config file: %s\n") % e, noiselevel=-1
-            )
+            writemsg(f"!!! Error while reading repo config file: {e}\n", noiselevel=-1)
             # The configparser state is unreliable (prone to quirky
             # exceptions) after it has thrown an error, so use empty
             # config and try to fall back to PORTDIR{,_OVERLAY}.
@@ -1076,7 +1073,7 @@ class RepoConfigLoader:
                     if settings.local_config and paths:
                         writemsg_level(
                             "!!! %s\n"
-                            % _(
+                            % (
                                 "Section '%s' in repos.conf is missing location attribute"
                             )
                             % repo.name,
@@ -1090,7 +1087,7 @@ class RepoConfigLoader:
                     if not isdir_raise_eaccess(repo.location):
                         writemsg_level(
                             "!!! %s\n"
-                            % _(
+                            % (
                                 "Section '%s' in repos.conf has location attribute set "
                                 "to nonexistent directory: '%s'"
                             )
@@ -1110,7 +1107,7 @@ class RepoConfigLoader:
                     if repo.missing_repo_name and repo.name != repo_name:
                         writemsg_level(
                             "!!! %s\n"
-                            % _(
+                            % (
                                 "Section '%s' in repos.conf refers to repository "
                                 "without repository name set in '%s'"
                             )
@@ -1126,7 +1123,7 @@ class RepoConfigLoader:
                     ):
                         writemsg_level(
                             "!!! %s\n"
-                            % _(
+                            % (
                                 "Section '%s' in repos.conf has name different "
                                 "from repository name '%s' set inside repository"
                             )
@@ -1154,7 +1151,7 @@ class RepoConfigLoader:
                         # unaliased names already handled earlier
                         continue
                     writemsg_level(
-                        _(
+                        (
                             "!!! Repository name or alias '%s', "
                             + "defined for repository '%s', overrides "
                             + "existing alias or repository.\n"
@@ -1184,7 +1181,7 @@ class RepoConfigLoader:
                 prepos["DEFAULT"].main_repo = None
                 if portdir and not portage._sync_mode:
                     writemsg(
-                        _("!!! main-repo not set in DEFAULT and PORTDIR is empty.\n"),
+                        "!!! main-repo not set in DEFAULT and PORTDIR is empty.\n",
                         noiselevel=-1,
                     )
 
@@ -1196,12 +1193,10 @@ class RepoConfigLoader:
         # Feb. 2, 2015.  Version 2.2.16
         if portdir_sync and main_repo is not None:
             writemsg(
-                _(
-                    "!!! SYNC setting found in make.conf.\n    "
-                    "This setting is Deprecated and no longer used.  "
-                    "Please ensure your 'sync-type' and 'sync-uri' are set correctly"
-                    " in /etc/portage/repos.conf/gentoo.conf\n"
-                ),
+                "!!! SYNC setting found in make.conf.\n    "
+                "This setting is Deprecated and no longer used.  "
+                "Please ensure your 'sync-type' and 'sync-uri' are set correctly"
+                " in /etc/portage/repos.conf/gentoo.conf\n",
                 noiselevel=-1,
             )
 
@@ -1248,7 +1243,7 @@ class RepoConfigLoader:
                             repo.location, "metadata", "layout.conf"
                         )
                         writemsg_level(
-                            _(
+                            (
                                 "Unavailable repository '%s' "
                                 "referenced by masters entry in '%s'\n"
                             )
@@ -1284,7 +1279,7 @@ class RepoConfigLoader:
                         )
                     else:
                         writemsg_level(
-                            _(
+                            (
                                 "Unavailable repository '%s' "
                                 "referenced by eclass-overrides entry for "
                                 "'%s'\n"
@@ -1325,13 +1320,13 @@ class RepoConfigLoader:
                 # TODO: Delete masters code in lib/portage/tests/resolver/ResolverPlayground.py when deleting this warning.
                 writemsg_level(
                     "!!! %s\n"
-                    % _("Repository '%s' is missing masters attribute in '%s'")
+                    % "Repository '%s' is missing masters attribute in '%s'"
                     % (
                         repo.name,
                         os.path.join(repo.location, "metadata", "layout.conf"),
                     )
                     + "!!! %s\n"
-                    % _("Set 'masters = %s' in this file for future compatibility")
+                    % "Set 'masters = %s' in this file for future compatibility"
                     % self.mainRepo().name,
                     level=logging.WARNING,
                     noiselevel=-1,
@@ -1374,15 +1369,15 @@ class RepoConfigLoader:
             if name != "DEFAULT":
                 if r.location is None:
                     writemsg(
-                        _("!!! Location not set for repository %s\n") % name,
+                        f"!!! Location not set for repository {name}\n",
                         noiselevel=-1,
                     )
                 else:
                     if not isdir_raise_eaccess(r.location) and not portage._sync_mode:
                         self.prepos_order.remove(name)
                         writemsg(
-                            _("!!! Invalid Repository Location" " (not a dir): '%s'\n")
-                            % r.location,
+                            "!!! Invalid Repository Location"
+                            " (not a dir): '%s'\n" % r.location,
                             noiselevel=-1,
                         )
 
@@ -1584,7 +1579,7 @@ def parse_layout_conf(repo_location, repo_name=None):
         repo_name = _get_repo_name(repo_location, cached=repo_name)
         warnings.warn(
             (
-                _(
+                (
                     "Repository named '%(repo_name)s' specifies "
                     "'manifest-required-hashes' setting without corresponding "
                     "'manifest-hashes'. Portage will default it to match "
@@ -1612,7 +1607,7 @@ def parse_layout_conf(repo_location, repo_name=None):
             repo_name = _get_repo_name(repo_location, cached=repo_name)
             warnings.warn(
                 (
-                    _(
+                    (
                         "Repository named '%(repo_name)s' has a "
                         "'manifest-hashes' setting that does not contain "
                         "the '%(hash)s' hashes which are listed in "
@@ -1633,7 +1628,7 @@ def parse_layout_conf(repo_location, repo_name=None):
             repo_name = _get_repo_name(repo_location, cached=repo_name)
             warnings.warn(
                 (
-                    _(
+                    (
                         "Repository named '%(repo_name)s' has a "
                         "'manifest-hashes' setting that contains one "
                         "or more hash types '%(hashes)s' which are not supported by "
@@ -1670,7 +1665,7 @@ def parse_layout_conf(repo_location, repo_name=None):
             repo_name = _get_repo_name(repo_location, cached=repo_name)
             warnings.warn(
                 (
-                    _(
+                    (
                         "Repository named '%(repo_name)s' has unsupported "
                         "profiles in use ('profile-formats = %(unknown_fmts)s' setting in "
                         "'%(layout_filename)s; please upgrade portage."
@@ -1694,7 +1689,7 @@ def parse_layout_conf(repo_location, repo_name=None):
         if "profile-default-eapi" not in raw_formats:
             warnings.warn(
                 (
-                    _(
+                    (
                         "Repository named '%(repo_name)s' has "
                         "profile_eapi_when_unspecified setting in "
                         "'%(layout_filename)s', but 'profile-default-eapi' is "
@@ -1711,7 +1706,7 @@ def parse_layout_conf(repo_location, repo_name=None):
         elif not portage.eapi_is_supported(eapi):
             warnings.warn(
                 (
-                    _(
+                    (
                         "Repository named '%(repo_name)s' has "
                         "unsupported EAPI '%(eapi)s' setting in "
                         "'%(layout_filename)s'; please upgrade portage."

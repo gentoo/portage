@@ -8,7 +8,6 @@ from portage import best
 from portage.const import WORLD_FILE
 from portage.data import secpass
 from portage.exception import DirectoryNotFound, PermissionDenied
-from portage.localization import _
 from portage.output import bold, colorize
 from portage.update import (
     grab_updates,
@@ -103,9 +102,7 @@ def _do_global_updates(root, trees, prev_mtimes, quiet=False, if_mtime_changed=T
                     writemsg_stdout("\n")
                     writemsg_stdout(colorize("GOOD", "Performing Global Updates\n"))
                     writemsg_stdout(
-                        _(
-                            "(Could take a couple of minutes if you have a lot of binary packages.)\n"
-                        )
+                        "(Could take a couple of minutes if you have a lot of binary packages.)\n"
                     )
                     if not quiet:
                         writemsg_stdout(

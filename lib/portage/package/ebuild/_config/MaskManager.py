@@ -7,7 +7,6 @@ import os
 import warnings
 
 from portage.dep import ExtendedAtomDict, match_from_list
-from portage.localization import _
 from portage.repository.config import allow_profile_repo_deps
 from portage.util import append_repo, grabfile_package, stack_lists, writemsg
 from portage.versions import _pkg_str
@@ -53,7 +52,7 @@ class MaskManager:
                 )
                 if repo_config.portage1_profiles_compat and os.path.isdir(path):
                     warnings.warn(
-                        _(
+                        (
                             "Repository '%(repo_name)s' is implicitly using "
                             "'portage-1' profile format in its profiles/package.mask, but "
                             "the repository profiles are not marked as that format.  This will break "
@@ -106,7 +105,7 @@ class MaskManager:
                     unmatched_removals = list(unmatched_removals)
                     if len(unmatched_removals) > 3:
                         writemsg(
-                            _("--- Unmatched removal atoms in %s: %s and %s more\n")
+                            "--- Unmatched removal atoms in %s: %s and %s more\n"
                             % (
                                 source_file,
                                 ", ".join("-" + x for x in unmatched_removals[:3]),
@@ -116,7 +115,7 @@ class MaskManager:
                         )
                     else:
                         writemsg(
-                            _("--- Unmatched removal atom(s) in %s: %s\n")
+                            "--- Unmatched removal atom(s) in %s: %s\n"
                             % (
                                 source_file,
                                 ", ".join("-" + x for x in unmatched_removals),

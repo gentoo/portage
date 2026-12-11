@@ -38,7 +38,6 @@ from portage.exception import (
     ReadOnlyFileSystem,
     TryAgain,
 )
-from portage.localization import _
 from portage.util import writemsg
 from portage.util.install_mask import _raise_exc
 
@@ -192,7 +191,7 @@ def lockfile(mypath, wantnewlockfile=0, unlinkfile=0, waiting_msg=None, flags=0)
             flags=flags,
         )
         if lock is None:
-            writemsg(_("lockfile removed by previous lock holder, retrying\n"), 1)
+            writemsg("lockfile removed by previous lock holder, retrying\n", 1)
     return lock
 
 
@@ -217,7 +216,7 @@ def _lockfile_iteration(
     @return: unlockfile tuple on success, None if retry is needed
     """
     if not mypath:
-        raise InvalidData(_("Empty path given"))
+        raise InvalidData("Empty path given")
 
     # Since Python 3.4, chown requires int type (no proxies).
     portage_gid = int(portage.data.portage_gid)
@@ -293,11 +292,11 @@ def _lockfile_iteration(
                         noiselevel=-1,
                     )
                     writemsg(
-                        _("Cannot chown a lockfile: '%s'\n") % lockfilename,
+                        f"Cannot chown a lockfile: '{lockfilename}'\n",
                         noiselevel=-1,
                     )
                     writemsg(
-                        _("Group IDs of current user: %s\n")
+                        "Group IDs of current user: %s\n"
                         % " ".join(str(n) for n in os.getgroups()),
                         noiselevel=-1,
                     )
@@ -308,9 +307,7 @@ def _lockfile_iteration(
         myfd = mypath
 
     else:
-        raise ValueError(
-            _("Unknown type passed in '%s': '%s'") % (type(mypath), mypath)
-        )
+        raise ValueError(f"Unknown type passed in '{type(mypath)}': '{mypath}'")
 
     # try for a non-blocking lock, if it's held, throw a message
     # we're waiting on lockfile and use a blocking attempt.
@@ -335,9 +332,9 @@ def _lockfile_iteration(
                 out = portage.output.EOutput()
             if waiting_msg is None:
                 if isinstance(mypath, int):
-                    waiting_msg = _("waiting for lock on fd %i") % myfd
+                    waiting_msg = "waiting for lock on fd %i" % myfd
                 else:
-                    waiting_msg = _("waiting for lock on %s") % lockfilename
+                    waiting_msg = f"waiting for lock on {lockfilename}"
             if out is not None:
                 out.ebegin(waiting_msg)
             # try for the exclusive lock now.
@@ -355,12 +352,11 @@ def _lockfile_iteration(
                             enolock_msg_shown = True
                             if isinstance(mypath, int):
                                 context_desc = (
-                                    _("Error while waiting " "to lock fd %i") % myfd
+                                    "Error while waiting " "to lock fd %i" % myfd
                                 )
                             else:
                                 context_desc = (
-                                    _("Error while waiting " "to lock '%s'")
-                                    % lockfilename
+                                    f"Error while waiting to lock '{lockfilename}'"
                                 )
                             writemsg(f"\n!!! {context_desc}: {e}\n", noiselevel=-1)
 
@@ -536,7 +532,7 @@ def unlockfile(mytuple):
 
     # myfd may be None here due to myfd = mypath in lockfile()
     if isinstance(lockfilename, str) and not os.path.exists(lockfilename):
-        writemsg(_("lockfile does not exist '%s'\n") % lockfilename, 1)
+        writemsg(f"lockfile does not exist '{lockfilename}'\n", 1)
         if myfd is not None:
             _open_fds[myfd].close()
         return False
@@ -549,26 +545,26 @@ def unlockfile(mytuple):
     except OSError:
         if isinstance(lockfilename, str):
             _open_fds[myfd].close()
-        raise OSError(_("Failed to unlock file '%s'\n") % lockfilename)
+        raise OSError(f"Failed to unlock file '{lockfilename}'\n")
 
     try:
         if unlinkfile:
             locking_method(myfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             # We won the lock, so there isn't competition for it.
             # We can safely delete the file.
-            writemsg(_("Got the lockfile...\n"), 1)
+            writemsg("Got the lockfile...\n", 1)
             if _fstat_nlink(myfd) == 1:
                 os.unlink(lockfilename)
-                writemsg(_("Unlinked lockfile...\n"), 1)
+                writemsg("Unlinked lockfile...\n", 1)
                 locking_method(myfd, fcntl.LOCK_UN)
             else:
-                writemsg(_("lockfile does not exist '%s'\n") % lockfilename, 1)
+                writemsg(f"lockfile does not exist '{lockfilename}'\n", 1)
                 _open_fds[myfd].close()
                 return False
     except SystemExit:
         raise
     except Exception as e:
-        writemsg(_("Failed to get lock... someone took it.\n"), 1)
+        writemsg("Failed to get lock... someone took it.\n", 1)
         writemsg(str(e) + "\n", 1)
 
     # why test lockfilename?  because we may have been handed an
@@ -674,11 +670,11 @@ def hardlink_lockfile(
                         noiselevel=-1,
                     )
                     writemsg(
-                        _("Cannot chown a lockfile: '%s'\n") % lockfilename,
+                        f"Cannot chown a lockfile: '{lockfilename}'\n",
                         noiselevel=-1,
                     )
                     writemsg(
-                        _("Group IDs of current user: %s\n")
+                        "Group IDs of current user: %s\n"
                         % " ".join(str(n) for n in os.getgroups()),
                         noiselevel=-1,
                     )
@@ -732,7 +728,7 @@ def hardlink_lockfile(
         if out is not None and not displayed_waiting_msg:
             displayed_waiting_msg = True
             if waiting_msg is None:
-                waiting_msg = _("waiting for lock on %s\n") % lockfilename
+                waiting_msg = f"waiting for lock on {lockfilename}\n"
             out.ebegin(waiting_msg)
 
         time.sleep(_HARDLINK_POLL_LATENCY)
@@ -781,7 +777,7 @@ def hardlock_cleanup(path, remove_all_locks=False):
 
                 mycount += 1
 
-        results.append(_("Found %(count)s locks") % {"count": mycount})
+        results.append(f"Found {mycount} locks")
 
     for x in mylist:
         if myhost in mylist[x] or remove_all_locks:
@@ -799,20 +795,20 @@ def hardlock_cleanup(path, remove_all_locks=False):
                         try:
                             # We're sweeping through, unlinking everyone's locks.
                             os.unlink(filename)
-                            results.append(_("Unlinked: ") + filename)
+                            results.append("Unlinked: " + filename)
                         except OSError:
                             pass
                 try:
                     os.unlink(path + "/" + x)
-                    results.append(_("Unlinked: ") + path + "/" + x)
+                    results.append("Unlinked: " + path + "/" + x)
                     os.unlink(mylockname)
-                    results.append(_("Unlinked: ") + mylockname)
+                    results.append("Unlinked: " + mylockname)
                 except OSError:
                     pass
             else:
                 try:
                     os.unlink(mylockname)
-                    results.append(_("Unlinked: ") + mylockname)
+                    results.append("Unlinked: " + mylockname)
                 except OSError:
                     pass
 

@@ -5,28 +5,18 @@
 import locale
 import math
 
-# We define this to make the transition easier for us.
 
-
+# Deprecated: a gettext-style stub that returns its argument unchanged,
+# kept for third-party callers. Portage has no message catalogs.
 def _(mystr):
-    """
-    Always returns unicode, regardless of the input type. This is
-    helpful for avoiding UnicodeDecodeError from __str__() with
-    Python 2, by ensuring that string format operations invoke
-    __unicode__() instead of __str__().
-    """
+    import warnings
+
+    warnings.warn(
+        "portage.localization._ is deprecated",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     return mystr
-
-
-def localization_example():
-    # Dict references allow translators to rearrange word order.
-    print(_("You can use this string for translating."))
-    print(_("Strings can be formatted with %(mystr)s like this.") % {"mystr": "VALUES"})
-
-    a_value = "value.of.a"
-    b_value = 123
-    c_value = [1, 2, 3, 4]
-    print(_(f"A: {a_value} -- B: {b_value} -- C: {c_value}"))
 
 
 def localized_size(num_bytes):

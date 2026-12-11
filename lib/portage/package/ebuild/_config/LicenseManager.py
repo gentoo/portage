@@ -7,7 +7,6 @@ import os
 
 from portage.dep import ExtendedAtomDict, use_reduce
 from portage.exception import InvalidDependString
-from portage.localization import _
 from portage.package.ebuild._config.helper import ordered_by_atom_specificity
 from portage.util import grabdict, grabdict_package, writemsg
 from portage.versions import _pkg_str, cpv_getkey
@@ -92,8 +91,7 @@ class LicenseManager:
         license_group = self._license_groups.get(group_name)
         if group_name in traversed_groups:
             writemsg(
-                _("Circular license group reference" " detected in '%s'\n")
-                % group_name,
+                f"Circular license group reference detected in '{group_name}'\n",
                 noiselevel=-1,
             )
             rValue.append("@" + group_name)
@@ -102,8 +100,8 @@ class LicenseManager:
             for l in license_group:
                 if l.startswith("-"):
                     writemsg(
-                        _("Skipping invalid element %s" " in license group '%s'\n")
-                        % (l, group_name),
+                        "Skipping invalid element %s"
+                        " in license group '%s'\n" % (l, group_name),
                         noiselevel=-1,
                     )
                 else:
@@ -111,9 +109,7 @@ class LicenseManager:
         else:
             if self._license_groups and group_name not in self._undef_lic_groups:
                 self._undef_lic_groups.add(group_name)
-                writemsg(
-                    _("Undefined license group '%s'\n") % group_name, noiselevel=-1
-                )
+                writemsg(f"Undefined license group '{group_name}'\n", noiselevel=-1)
             rValue.append("@" + group_name)
         if negate:
             rValue = ["-" + token for token in rValue]

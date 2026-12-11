@@ -10,7 +10,6 @@ from copy import deepcopy
 import portage
 from portage.dep import Atom
 from portage.exception import InvalidAtom
-from portage.localization import _
 from portage.util import grabdict, stack_dictlist, writemsg
 from portage.versions import cpv_getkey
 
@@ -52,7 +51,7 @@ class VirtualsManager:
             virtuals_dict = grabdict(virtuals_file)
             if virtuals_dict and portage._internal_caller:
                 warnings.warn(
-                    _(
+                    (
                         "%s is deprecated, support for PROVIDE virtuals "
                         "was removed in portage-2.3.25, use GLEP 37 virtual "
                         "packages instead"
@@ -71,7 +70,7 @@ class VirtualsManager:
                         virt_atom = None
                 if virt_atom is None:
                     writemsg(
-                        _("--- Invalid virtuals atom in %s: %s\n") % (virtuals_file, k),
+                        f"--- Invalid virtuals atom in {virtuals_file}: {k}\n",
                         noiselevel=-1,
                     )
                     continue
@@ -90,8 +89,7 @@ class VirtualsManager:
                             atom = None
                     if atom is None:
                         writemsg(
-                            _("--- Invalid atom in %s: %s\n")
-                            % (virtuals_file, atom_orig),
+                            f"--- Invalid atom in {virtuals_file}: {atom_orig}\n",
                             noiselevel=-1,
                         )
                     else:

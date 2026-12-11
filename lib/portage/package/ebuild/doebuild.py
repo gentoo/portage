@@ -84,7 +84,6 @@ from portage.exception import (
     PortageException,
     UnsupportedAPIException,
 )
-from portage.localization import _
 from portage.output import colormap
 from portage.package.ebuild.prepare_build_dirs import prepare_build_dirs
 from portage.process import find_binary
@@ -408,7 +407,7 @@ def doebuild_environment(
     mypv = os.path.basename(ebuild_path)[:-7]
     mysplit = _pkgsplit(mypv, eapi=mysettings.configdict["pkg"].get("EAPI"))
     if mysplit is None:
-        raise IncorrectParameter(_("Invalid ebuild path: '%s'") % myebuild)
+        raise IncorrectParameter(f"Invalid ebuild path: '{myebuild}'")
 
     if (
         mysettings.mycpv is not None
@@ -990,7 +989,7 @@ def doebuild(
             _doebuild_manifest_cache = None
             if not os.path.exists(manifest_path):
                 out = portage.output.EOutput()
-                out.eerror(_("Manifest not found for '%s'") % (myebuild,))
+                out.eerror(f"Manifest not found for '{myebuild}'")
                 _doebuild_broken_ebuilds.add(myebuild)
                 return 1
             mf = repo_config.load_manifest(pkgdir, mysettings["DISTDIR"])
@@ -1006,24 +1005,23 @@ def doebuild(
                 and os.path.basename(myebuild) not in mf.fhashdict["EBUILD"]
             ):
                 out = portage.output.EOutput()
-                out.eerror(_("Missing digest for '%s'") % (myebuild,))
+                out.eerror(f"Missing digest for '{myebuild}'")
                 _doebuild_broken_ebuilds.add(myebuild)
                 return 1
         except FileNotFound:
             out = portage.output.EOutput()
             out.eerror(
-                _("A file listed in the Manifest " "could not be found: '%s'")
-                % (myebuild,)
+                f"A file listed in the Manifest could not be found: '{myebuild}'"
             )
             _doebuild_broken_ebuilds.add(myebuild)
             return 1
         except DigestException as e:
             out = portage.output.EOutput()
-            out.eerror(_("Digest verification failed:"))
+            out.eerror("Digest verification failed:")
             out.eerror(f"{e.value[0]}")
-            out.eerror(_("Reason: %s") % e.value[1])
-            out.eerror(_("Got: %s") % e.value[2])
-            out.eerror(_("Expected: %s") % e.value[3])
+            out.eerror(f"Reason: {e.value[1]}")
+            out.eerror(f"Got: {e.value[2]}")
+            out.eerror(f"Expected: {e.value[3]}")
             _doebuild_broken_ebuilds.add(myebuild)
             return 1
 
@@ -1041,9 +1039,7 @@ def doebuild(
                     f = os.path.join(pkgdir, f)
                     if f not in _doebuild_broken_ebuilds:
                         out = portage.output.EOutput()
-                        out.eerror(
-                            _("A file is not listed in the " "Manifest: '%s'") % (f,)
-                        )
+                        out.eerror(f"A file is not listed in the Manifest: '{f}'")
                     _doebuild_broken_manifests.add(manifest_path)
                     return 1
 
@@ -1114,7 +1110,7 @@ def doebuild(
             if returnpid:
                 writemsg(
                     "!!! doebuild: %s\n"
-                    % _("returnpid is not supported for phase '%s'\n" % mydo),
+                    % ("returnpid is not supported for phase '%s'\n" % mydo),
                     noiselevel=-1,
                 )
 
@@ -1149,7 +1145,7 @@ def doebuild(
             if returnpid:
                 writemsg(
                     "!!! doebuild: %s\n"
-                    % _("returnpid is not supported for phase '%s'\n" % mydo),
+                    % ("returnpid is not supported for phase '%s'\n" % mydo),
                     noiselevel=-1,
                 )
             return unmerge(
@@ -1193,7 +1189,7 @@ def doebuild(
                     os.path.join(mysettings["PORTAGE_BUILDDIR"], ".unpacked")
                 ):
                     writemsg_stdout(
-                        _(">>> Not marked as unpacked; recreating WORKDIR...\n")
+                        ">>> Not marked as unpacked; recreating WORKDIR...\n"
                     )
                     newstuff = True
                 else:
@@ -1207,7 +1203,7 @@ def doebuild(
 
                         if x_st is not None and x_st.st_mtime > workdir_st.st_mtime:
                             writemsg_stdout(
-                                _(
+                                (
                                     ">>> Timestamp of "
                                     "%s has changed; recreating WORKDIR...\n"
                                 )
@@ -1236,7 +1232,7 @@ def doebuild(
                             )
                             builddir_lock = None
                 else:
-                    writemsg_stdout(_(">>> WORKDIR is up-to-date, keeping...\n"))
+                    writemsg_stdout(">>> WORKDIR is up-to-date, keeping...\n")
                     unpacked = True
 
         # Build directory creation isn't required for any of these.
@@ -1370,7 +1366,7 @@ def doebuild(
                 aalist = _parse_uri_map(mysettings.mycpv, metadata)
             except InvalidDependString as e:
                 writemsg(f"!!! {e!s}\n", noiselevel=-1)
-                writemsg(_("!!! Invalid SRC_URI for '%s'.\n") % mycpv, noiselevel=-1)
+                writemsg(f"!!! Invalid SRC_URI for '{mycpv}'.\n", noiselevel=-1)
                 del e
                 return 1
 
@@ -1433,7 +1429,7 @@ def doebuild(
                 _doebuild_manifest_cache = None
                 digestgen(mysettings=mysettings, myportdb=mydbapi)
         except PermissionDenied as e:
-            writemsg(_("!!! Permission Denied: %s\n") % (e,), noiselevel=-1)
+            writemsg(f"!!! Permission Denied: {e}\n", noiselevel=-1)
             if mydo in ("digest", "manifest"):
                 return 1
 
@@ -1540,7 +1536,7 @@ def doebuild(
         elif returnpid:
             writemsg(
                 "!!! doebuild: %s\n"
-                % _("returnpid is not supported for phase '%s'\n" % mydo),
+                % ("returnpid is not supported for phase '%s'\n" % mydo),
                 noiselevel=-1,
             )
 
@@ -1554,7 +1550,7 @@ def doebuild(
                 os.path.join(mysettings["PORTAGE_BUILDDIR"], ".installed")
             ):
                 writemsg(
-                    _("!!! mydo=qmerge, but the install phase has not been run\n"),
+                    "!!! mydo=qmerge, but the install phase has not been run\n",
                     noiselevel=-1,
                 )
                 return 1
@@ -1611,7 +1607,7 @@ def doebuild(
                 )
 
         else:
-            writemsg_stdout(_("!!! Unknown mydo: %s\n") % mydo, noiselevel=-1)
+            writemsg_stdout(f"!!! Unknown mydo: {mydo}\n", noiselevel=-1)
             return 1
 
         return retval
@@ -1672,7 +1668,7 @@ def _check_temp_dir(settings):
         settings["PORTAGE_TMPDIR"]
     ):
         writemsg(
-            _(
+            (
                 "The directory specified in your "
                 "PORTAGE_TMPDIR variable, '%s',\n"
                 "does not exist.  Please create this directory or "
@@ -1693,7 +1689,7 @@ def _check_temp_dir(settings):
             os.chmod(fd.name, 0o755)
             if not os.access(fd.name, os.X_OK):
                 writemsg(
-                    _(
+                    (
                         "Can not execute files in %s\n"
                         "Likely cause is that you've mounted it with one of the\n"
                         "following mount options: 'noexec', 'user', 'users'\n\n"
@@ -1705,7 +1701,7 @@ def _check_temp_dir(settings):
                 return 1
     except PermissionError:
         writemsg(
-            _(
+            (
                 "%s is not writable.\n"
                 "Likely cause is that you've mounted it as readonly.\n"
             )
@@ -1915,7 +1911,7 @@ def _validate_deps(mysettings, myroot, mydo, mydbapi):
 
     if msgs:
         portage.util.writemsg_level(
-            _("Error(s) in metadata for '%s':\n") % (mysettings.mycpv,),
+            f"Error(s) in metadata for '{mysettings.mycpv}':\n",
             level=logging.ERROR,
             noiselevel=-1,
         )
@@ -1940,9 +1936,7 @@ def _validate_deps(mysettings, myroot, mydo, mydbapi):
             reduced_noise = result.tounicode()
             writemsg(
                 "\n  %s\n"
-                % _(
-                    "The following REQUIRED_USE flag" + " constraints are unsatisfied:"
-                ),
+                % ("The following REQUIRED_USE flag" + " constraints are unsatisfied:"),
                 noiselevel=-1,
             )
             writemsg(f"    {reduced_noise}\n", noiselevel=-1)
@@ -1950,7 +1944,7 @@ def _validate_deps(mysettings, myroot, mydo, mydbapi):
             if reduced_noise != normalized_required_use:
                 writemsg(
                     "\n  %s\n"
-                    % _(
+                    % (
                         "The above constraints "
                         + "are a subset of the following complete expression:"
                     ),
@@ -2401,16 +2395,13 @@ def spawnebuild(
         )
         if os.path.exists(check_file):
             writemsg_stdout(
-                _(
+                (
                     ">>> It appears that "
                     "'%(action)s' has already executed for '%(pkg)s'; skipping.\n"
                 )
                 % {"action": mydo, "pkg": mysettings["PF"]}
             )
-            writemsg_stdout(
-                _(">>> Remove '%(file)s' to force %(action)s.\n")
-                % {"file": check_file, "action": mydo}
-            )
+            writemsg_stdout(f">>> Remove '{check_file}' to force {mydo}.\n")
             return os.EX_OK
 
     return _spawn_phase(
@@ -2700,54 +2691,52 @@ def _check_build_log(mysettings, out=None):
     wrap_width = 70
 
     if am_maintainer_mode:
-        msg = [_('QA Notice: Automake "maintainer mode" detected:')]
+        msg = ['QA Notice: Automake "maintainer mode" detected:']
         msg.append("")
         msg.extend("\t" + line for line in am_maintainer_mode)
         msg.append("")
         msg.extend(
             wrap(
-                _(
-                    "If you patch Makefile.am, "
-                    "configure.in,  or configure.ac then you "
-                    "should use autotools.eclass and "
-                    "eautomake or eautoreconf. Exceptions "
-                    "are limited to system packages "
-                    "for which it is impossible to run "
-                    "autotools during stage building. "
-                    "See https://wiki.gentoo.org/wiki/Project:Quality_Assurance/Autotools_failures"
-                    " for more information."
-                ),
+                "If you patch Makefile.am, "
+                "configure.in,  or configure.ac then you "
+                "should use autotools.eclass and "
+                "eautomake or eautoreconf. Exceptions "
+                "are limited to system packages "
+                "for which it is impossible to run "
+                "autotools during stage building. "
+                "See https://wiki.gentoo.org/wiki/Project:Quality_Assurance/Autotools_failures"
+                " for more information.",
                 wrap_width,
             )
         )
         _eqawarn(msg)
 
     if command_not_found:
-        msg = [_("QA Notice: command not found:")]
+        msg = ["QA Notice: command not found:"]
         msg.append("")
         msg.extend("\t" + line for line in command_not_found)
         _eqawarn(msg)
 
     if helper_missing_file:
-        msg = [_("QA Notice: file does not exist:")]
+        msg = ["QA Notice: file does not exist:"]
         msg.append("")
         msg.extend("\t" + line[4:] for line in helper_missing_file)
         _eqawarn(msg)
 
     if configure_opts_warn:
-        msg = [_("QA Notice: Unrecognized configure options:")]
+        msg = ["QA Notice: Unrecognized configure options:"]
         msg.append("")
         msg.extend(f"\t{x}" for x in configure_opts_warn)
         _eqawarn(msg)
 
     if make_jobserver:
-        msg = [_("QA Notice: make jobserver unavailable:")]
+        msg = ["QA Notice: make jobserver unavailable:"]
         msg.append("")
         msg.extend("\t" + line for line in make_jobserver)
         _eqawarn(msg)
 
     if setuptools_warn:
-        msg = [_("QA Notice: setuptools warnings detected:")]
+        msg = ["QA Notice: setuptools warnings detected:"]
         msg.append("")
         msg.extend("\t" + line for line in sorted(setuptools_warn))
         _eqawarn(msg)
@@ -3381,7 +3370,7 @@ def _post_src_install_soname_symlinks(mysettings, out):
 def _merge_desktopfile_error(errors):
     lines = []
 
-    msg = _(
+    msg = (
         "QA Notice: This package installs one or more .desktop files "
         "that do not pass validation."
     )
@@ -3398,7 +3387,7 @@ def _merge_desktopfile_error(errors):
 def _merge_unicode_error(errors):
     lines = []
 
-    msg = _(
+    msg = (
         "QA Notice: This package installs one or more file names "
         "containing characters that are not encoded with the UTF-8 encoding."
     )

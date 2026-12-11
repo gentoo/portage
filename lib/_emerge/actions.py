@@ -55,7 +55,6 @@ from portage._sets.base import InternalPackageSet, WildcardPackageSet
 from portage.binpkg import get_binpkg_format
 from portage.emaint.main import print_results
 from portage.gpg import GPG
-from portage.localization import _
 from portage.metadata import action_metadata
 from portage.package.ebuild._ipc.QueryCommand import QueryCommand
 from portage.package.ebuild.fetch import _hide_url_passwd
@@ -1228,12 +1227,12 @@ def _calc_depclean(
     # Support @profile as an alternative to @system.
     if not (set_atoms["system"] or set_atoms["profile"]):
         writemsg_level(
-            _("!!! You have no system list.\n"), level=logging.WARNING, noiselevel=-1
+            "!!! You have no system list.\n", level=logging.WARNING, noiselevel=-1
         )
 
     if not set_atoms["selected"]:
         writemsg_level(
-            _("!!! You have no world file.\n"), level=logging.WARNING, noiselevel=-1
+            "!!! You have no world file.\n", level=logging.WARNING, noiselevel=-1
         )
 
     # Suppress world file warnings unless @world is completely empty,
@@ -1250,13 +1249,13 @@ def _calc_depclean(
     else:
         if not world_atoms:
             writemsg_level(
-                _("!!! Your @world set is empty.\n"), level=logging.ERROR, noiselevel=-1
+                "!!! Your @world set is empty.\n", level=logging.ERROR, noiselevel=-1
             )
             set_error = True
 
     if set_error:
         writemsg_level(
-            _("!!! Aborting due to set configuration " "errors displayed above.\n"),
+            "!!! Aborting due to set configuration " "errors displayed above.\n",
             level=logging.ERROR,
             noiselevel=-1,
         )
