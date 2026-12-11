@@ -14,7 +14,7 @@ class PackageMerge(CompositeTask):
         return (
             not self.merge.build_opts.fetchonly
             and not self.merge.build_opts.pretend
-            and not self.merge.build_opts.buildpkgonly
+            and not self.merge.buildpkgonly
         )
 
     def _make_msg(self, pkg, action_desc, preposition, counter_str):

@@ -22,6 +22,7 @@ from portage.output import (
     darkgreen,
     green,
     nc_len,
+    purple,
     teal,
 )
 from portage.package.ebuild._spawn_nofetch import spawn_nofetch
@@ -476,9 +477,7 @@ class Display:
                 + self.indent
                 + self.pkgprint(pkg_info.cp, pkg_info)
             )
-            myprint = myprint + darkblue(" " + ver_str) + " "
-            myprint = myprint + pkg_info.oldbest
-            myprint = myprint + darkgreen("to " + pkg.root)
+            myprint = myprint + darkblue(" " + ver_str)
             self.verboseadd = None
         else:
             if not pkg_info.merge:
@@ -490,8 +489,8 @@ class Display:
             myprint = myprint + " " + darkblue("[" + ver_str + "]") + " "
             if (self.oldlp - nc_len(myprint)) > 0:
                 myprint = myprint + " " * (self.oldlp - nc_len(myprint))
-            myprint = myprint + pkg_info.oldbest
-            myprint += darkgreen("to " + pkg.root)
+        if pkg_info.oldbest:
+            myprint += " " + pkg_info.oldbest
         return myprint
 
     def _set_root_columns(self, pkg, pkg_info):
@@ -513,8 +512,7 @@ class Display:
                 + self.indent
                 + self.pkgprint(pkg_info.cp, pkg_info)
             )
-            myprint = myprint + " " + green(ver_str) + " "
-            myprint = myprint + pkg_info.oldbest
+            myprint = myprint + " " + green(ver_str)
             self.verboseadd = None
         else:
             if not pkg_info.merge:
@@ -527,7 +525,8 @@ class Display:
             myprint = myprint + " " + green("[" + ver_str + "]") + " "
             if (self.oldlp - nc_len(myprint)) > 0:
                 myprint = myprint + (" " * (self.oldlp - nc_len(myprint)))
-            myprint += pkg_info.oldbest
+        if pkg_info.oldbest:
+            myprint += " " + pkg_info.oldbest
         return myprint
 
     def _set_no_columns(self, pkg, pkg_info):
@@ -543,9 +542,11 @@ class Display:
             pkg_str = self._append_repository(pkg_str, pkg, pkg_info)
         if not pkg_info.merge:
             addl = self.empty_space_in_brackets()
-            myprint = f"[{self.pkgprint(pkg_info.operation.ljust(13), pkg_info)}{addl}] {self.indent}{self.pkgprint(pkg_str, pkg_info)} {pkg_info.oldbest}"
+            myprint = f"[{self.pkgprint(pkg_info.operation.ljust(13), pkg_info)}{addl}] {self.indent}{self.pkgprint(pkg_str, pkg_info)}"
         else:
-            myprint = f"[{self.pkgprint(pkg.type_name, pkg_info)} {pkg_info.attr_display}] {self.indent}{self.pkgprint(pkg_str, pkg_info)} {pkg_info.oldbest}"
+            myprint = f"[{self.pkgprint(pkg.type_name, pkg_info)} {pkg_info.attr_display}] {self.indent}{self.pkgprint(pkg_str, pkg_info)}"
+        if pkg_info.oldbest:
+            myprint += " " + pkg_info.oldbest
         return myprint
 
     def print_messages(self, show_repos):
@@ -825,6 +826,7 @@ class Display:
             if isinstance(pkg, Blocker):
                 self._blockers(pkg)
             else:
+                non_root = pkg.root_config.settings["ROOT"] != "/"
                 pkg_info = self.set_pkg_info(pkg, ordered)
                 pkg_info.oldbest_list, myinslotlist = self._get_installed_best(
                     pkg, pkg_info
@@ -857,9 +859,7 @@ class Display:
                 if self.include_mask_str():
                     pkg_info.attr_display.mask = self.gen_mask_str(pkg)
 
-                if pkg.root_config.settings["ROOT"] != "/":
-                    if pkg_info.oldbest:
-                        pkg_info.oldbest += " "
+                if non_root:
                     if self.conf.columns:
                         myprint = self._set_non_root_columns(pkg, pkg_info)
                     else:
@@ -872,18 +872,19 @@ class Display:
                             myprint = f"[{self.pkgprint(pkg_info.operation.ljust(13), pkg_info)}{addl}] "
                         else:
                             myprint = f"[{self.pkgprint(pkg.type_name, pkg_info)} {pkg_info.attr_display}] "
-                        myprint += (
-                            self.indent
-                            + self.pkgprint(pkg_str, pkg_info)
-                            + " "
-                            + pkg_info.oldbest
-                            + darkgreen("to " + pkg.root)
-                        )
+                        myprint += self.indent + self.pkgprint(pkg_str, pkg_info)
+                        if pkg_info.oldbest:
+                            myprint += " " + pkg_info.oldbest
                 else:
                     if self.conf.columns:
                         myprint = self._set_root_columns(pkg, pkg_info)
                     else:
                         myprint = self._set_no_columns(pkg, pkg_info)
+
+                if depgraph.will_buildpkgonly(pkg):
+                    myprint += " to " + purple("binary")
+                elif non_root:
+                    myprint += " to " + darkgreen(pkg.root.rstrip(os.sep))
 
                 if self.conf.columns and pkg.operation == "uninstall":
                     continue

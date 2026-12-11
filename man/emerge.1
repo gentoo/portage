@@ -499,10 +499,21 @@ possible ways to enable building of binary packages except for
 the downgrade\-backup and unmerge\-backup \fBFEATURES\fR settings (see
 \fBmake.conf\fR(5) for more information about \fBFEATURES\fR settings).
 .TP
-.BR \-\-buildpkgonly ", " \-B
-Creates binary packages for all ebuilds processed without actually
-merging the packages.  This comes with the caveat that all build-time
-dependencies must already be emerged on the system.
+.BR "\-\-buildpkgonly [ y | n | if-possible ]" ", " \-B
+Without \fBif-possible\fR, creates binary packages for all ebuilds processed
+without actually merging the packages. This comes with the caveat that all
+build-time dependencies must already be emerged on the system. This implies
+\fB--buildpkg\fR.
+
+With \fBif-possible\fR, build-time dependencies do not need to already be
+emerged. These will be emerged as required without emerging the other
+packages. This does \fInot\fR imply \fB--buildpkg\fR, avoiding the creation of
+binary packages for build-time dependencies emerged into a different root
+without \fBFEATURS="buildpkg"\fR set.
+
+In both cases, immediate runtime and install-time dependencies are ignored
+unless \fB--deep\fR is also given, limiting builds to just the explicitly
+requested packages and their build time dependencies, if applicable.
 .TP
 .BR "\-\-changed\-deps [ y | n ]"
 Tells emerge to replace installed packages for which the corresponding

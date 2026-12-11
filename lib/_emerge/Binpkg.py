@@ -29,6 +29,7 @@ from _emerge.SpawnProcess import SpawnProcess
 
 class Binpkg(CompositeTask):
     __slots__ = (
+        "buildpkgonly",
         "find_blockers",
         "ldpath_mtimes",
         "logger",
@@ -144,7 +145,7 @@ class Binpkg(CompositeTask):
             self.wait()
             return
 
-        if not (self.opts.pretend or self.opts.fetchonly):
+        if not (self.opts.pretend or self.opts.fetchonly or self.buildpkgonly):
             self._start_task(
                 AsyncTaskFuture(future=self._build_dir.async_lock()),
                 self._start_fetcher,
@@ -291,7 +292,7 @@ class Binpkg(CompositeTask):
             except OSError:
                 pass
 
-        if self.opts.fetchonly:
+        if self.opts.fetchonly or self.buildpkgonly:
             self._current_task = None
             self.returncode = os.EX_OK
             self.wait()
@@ -602,7 +603,7 @@ class Binpkg(CompositeTask):
         Release the lock asynchronously, and if a returncode parameter
         is given then set self.returncode and notify exit listeners.
         """
-        if self.opts.pretend or self.opts.fetchonly:
+        if self.opts.pretend or self.opts.fetchonly or self.buildpkgonly:
             if returncode is not None:
                 self.returncode = returncode
                 self._async_wait()

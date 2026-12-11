@@ -29,6 +29,7 @@ from _emerge.TaskSequence import TaskSequence
 class EbuildBuild(CompositeTask):
     __slots__ = (
         "args_set",
+        "buildpkgonly",
         "config_pool",
         "find_blockers",
         "ldpath_mtimes",
@@ -76,7 +77,7 @@ class EbuildBuild(CompositeTask):
         settings.setcpv(pkg)
         (settings.configdict["pkg"]["SRC_URI"],) = aux_get_task.future.result()
         settings.configdict["pkg"]["EMERGE_FROM"] = "ebuild"
-        if self.opts.buildpkgonly:
+        if self.buildpkgonly:
             settings.configdict["pkg"]["MERGE_TYPE"] = "buildonly"
         else:
             settings.configdict["pkg"]["MERGE_TYPE"] = "source"
@@ -481,7 +482,7 @@ class EbuildBuild(CompositeTask):
             self._async_unlock_builddir(returncode=self.returncode)
             return
 
-        if self.opts.buildpkgonly:
+        if self.buildpkgonly:
             phase = "success_hooks"
             success_hooks = MiscFunctionsProcess(
                 background=self.background,
@@ -537,7 +538,7 @@ class EbuildBuild(CompositeTask):
         self._start_task(clean_phase, self._clean_exit)
 
     def _clean_exit(self, clean_phase):
-        if self._final_exit(clean_phase) != os.EX_OK or self.opts.buildpkgonly:
+        if self._final_exit(clean_phase) != os.EX_OK or self.buildpkgonly:
             self._async_unlock_builddir(returncode=self.returncode)
         else:
             self.wait()

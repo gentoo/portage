@@ -267,11 +267,16 @@ def encode_scheduler_graph(graph_config):
         if history is not None:
             aux_get_history[root] = [str(cpv) for cpv in history]
 
+    buildpkgonly_bdeps = graph_config.buildpkgonly_bdeps
+    if buildpkgonly_bdeps is not None:
+        buildpkgonly_bdeps = [index[node] for node in buildpkgonly_bdeps]
+
     return {
         "nodes": [_encode_node(node) for node in nodes],
         "graph_nodes": graph_nodes,
         "edges": edges,
         "mergelist": [index[node] for node in graph_config.mergelist],
+        "buildpkgonly_bdeps": buildpkgonly_bdeps,
         "cached": cached,
         "aux_get_history": aux_get_history,
     }
@@ -313,7 +318,13 @@ def _decode_scheduler_graph(payload, trees, myopts):
     mergelist = [nodes[i] for i in payload["mergelist"]]
     fake_trees = _fake_trees(payload, trees, myopts, pkg_cache)
 
-    return _scheduler_graph_config(fake_trees, pkg_cache, graph, mergelist)
+    buildpkgonly_bdeps = payload["buildpkgonly_bdeps"]
+    if buildpkgonly_bdeps is not None:
+        buildpkgonly_bdeps = [nodes[i] for i in buildpkgonly_bdeps]
+
+    return _scheduler_graph_config(
+        fake_trees, pkg_cache, graph, mergelist, buildpkgonly_bdeps
+    )
 
 
 def _fake_trees(payload, trees, myopts, pkg_cache):

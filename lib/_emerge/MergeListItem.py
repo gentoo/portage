@@ -23,6 +23,7 @@ class MergeListItem(CompositeTask):
         "args_set",
         "binpkg_opts",
         "build_opts",
+        "buildpkgonly",
         "config_pool",
         "emerge_opts",
         "find_blockers",
@@ -88,6 +89,7 @@ class MergeListItem(CompositeTask):
             build = EbuildBuild(
                 args_set=args_set,
                 background=self.background,
+                buildpkgonly=self.buildpkgonly,
                 config_pool=self.config_pool,
                 find_blockers=find_blockers,
                 ldpath_mtimes=ldpath_mtimes,
@@ -108,6 +110,7 @@ class MergeListItem(CompositeTask):
         if pkg.type_name == "binary":
             binpkg = Binpkg(
                 background=self.background,
+                buildpkgonly=self.buildpkgonly,
                 find_blockers=find_blockers,
                 ldpath_mtimes=ldpath_mtimes,
                 logger=logger,
@@ -127,6 +130,7 @@ class MergeListItem(CompositeTask):
     def create_install_task(self):
         pkg = self.pkg
         build_opts = self.build_opts
+        buildpkgonly = self.buildpkgonly
         mtimedb = self.mtimedb
         scheduler = self.scheduler
         settings = self.settings
@@ -134,9 +138,7 @@ class MergeListItem(CompositeTask):
         ldpath_mtimes = mtimedb["ldpath"]
 
         if pkg.installed:
-            if not (
-                build_opts.buildpkgonly or build_opts.fetchonly or build_opts.pretend
-            ):
+            if not (buildpkgonly or build_opts.fetchonly or build_opts.pretend):
                 task = PackageUninstall(
                     background=self.background,
                     ldpath_mtimes=ldpath_mtimes,
@@ -150,7 +152,7 @@ class MergeListItem(CompositeTask):
             else:
                 task = AsynchronousTask()
 
-        elif build_opts.fetchonly or build_opts.buildpkgonly:
+        elif build_opts.fetchonly or buildpkgonly:
             task = AsynchronousTask()
         else:
             task = self._install_task.create_install_task()

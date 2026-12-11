@@ -18,7 +18,6 @@ from portage.sync import _SUBMODULE_PATH_MAP
 options = [
     "--alphabetical",
     "--ask-enter-invalid",
-    "--buildpkgonly",
     "--changed-use",
     "--columns",
     "--debug",
@@ -51,7 +50,6 @@ options = [
 
 shortmapping = {
     "1": "--oneshot",
-    "B": "--buildpkgonly",
     "c": "--depclean",
     "C": "--unmerge",
     "d": "--debug",
@@ -151,6 +149,7 @@ def insert_optional_args(args):
         "--binpkg-respect-use": y_or_n,
         "--binpkg-respect-user-patches": y_or_n,
         "--buildpkg": y_or_n,
+        "--buildpkgonly": (*y_or_n, "if-possible"),
         "--changed-deps": y_or_n,
         "--changed-slot": y_or_n,
         "--changed-deps-report": y_or_n,
@@ -206,6 +205,7 @@ def insert_optional_args(args):
         "a": y_or_n,
         "A": y_or_n,
         "b": y_or_n,
+        "B": (*y_or_n, "if-possible"),
         "g": y_or_n,
         "G": y_or_n,
         "k": y_or_n,
@@ -409,6 +409,12 @@ def parse_opts(tmpcmdline, silent=False):
             "shortopt": "-b",
             "help": "build binary packages",
             "choices": true_y_or_n,
+        },
+        "--buildpkgonly": {
+            "shortopt": "-B",
+            "help": "build binary packages, but avoid installing them, either strictly or just if "
+            "possible",
+            "choices": (*true_y_or_n, "if-possible"),
         },
         "--buildpkg-exclude": {
             "help": "A space separated list of package atoms for which "
@@ -884,6 +890,9 @@ def parse_opts(tmpcmdline, silent=False):
 
     if myoptions.buildpkg in true_y:
         myoptions.buildpkg = True
+
+    if myoptions.buildpkgonly in true_y:
+        myoptions.buildpkgonly = True
 
     if myoptions.buildpkg_exclude:
         bad_atoms = _find_bad_atoms(myoptions.buildpkg_exclude, less_strict=True)
