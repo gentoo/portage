@@ -1,0 +1,3 @@
+emerge: --cycle-break=y no longer builds the temporary instance of a package
+with a USE flag it has to drop when the calling environment sets that flag,
+e.g. USE=verify-sig.

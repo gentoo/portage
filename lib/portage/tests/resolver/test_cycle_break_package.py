@@ -15,7 +15,8 @@ class CycleBreakPackageTestCase(TestCase):
         transient instance built with fewer USE flags (here freetype with
         USE=-harfbuzz), and then with the requested flags. Check that the
         two Package instances are distinct and that each is built with
-        its own USE flags.
+        its own USE flags, even when the calling environment sets the
+        flag (bug 988146).
         """
         ebuilds = {
             "media-libs/freetype-1": {
@@ -62,13 +63,17 @@ class CycleBreakPackageTestCase(TestCase):
             self.assertEqual(len({final, transient}), 2)
 
             # The forced USE flags are applied to the build settings.
-            settings = portage.config(clone=playground.settings)
-            settings.unlock()
-            settings.setcpv(final)
-            self.assertIn("harfbuzz", settings["PORTAGE_USE"].split())
-            settings.setcpv(transient)
-            self.assertNotIn("harfbuzz", settings["PORTAGE_USE"].split())
-            settings.setcpv(final)
-            self.assertIn("harfbuzz", settings["PORTAGE_USE"].split())
+            for env_use in ("", "harfbuzz", "-* harfbuzz"):
+                with self.subTest(env_use=env_use):
+                    settings = portage.config(clone=playground.settings)
+                    settings.unlock()
+                    settings.backupenv["USE"] = env_use
+                    settings.reset()
+                    settings.setcpv(final)
+                    self.assertIn("harfbuzz", settings["PORTAGE_USE"].split())
+                    settings.setcpv(transient)
+                    self.assertNotIn("harfbuzz", settings["PORTAGE_USE"].split())
+                    settings.setcpv(final)
+                    self.assertIn("harfbuzz", settings["PORTAGE_USE"].split())
         finally:
             playground.cleanup()

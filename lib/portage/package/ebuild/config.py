@@ -2032,18 +2032,14 @@ class config:
         if oldpuse != self.puse:
             has_changed = True
 
-        # These behave like package.use, but only for this instance.
+        # Only for this instance; regenerate() applies these.
         old_cycle_use = self._cycle_use
         self._cycle_use = self._cycle_use_str(pkg)
         if old_cycle_use != self._cycle_use:
             has_changed = True
 
-        pkg_use = self.puse
-        if self._cycle_use:
-            pkg_use = f"{pkg_use} {self._cycle_use}" if pkg_use else self._cycle_use
-
         self.configdict["pkg"]["PKGUSE"] = self.puse[:]  # For saving to PUSE file
-        self.configdict["pkg"]["USE"] = pkg_use  # this gets appended to USE
+        self.configdict["pkg"]["USE"] = self.puse[:]  # this gets appended to USE
 
         if previous_features:
             # The package from the previous setcpv call had package.env
@@ -2099,11 +2095,11 @@ class config:
 
             # Now add package.use settings, which override USE from
             # package.env
-            if pkg_use:
+            if self.puse:
                 if "USE" in pkg_configdict:
-                    pkg_configdict["USE"] = pkg_configdict["USE"] + " " + pkg_use
+                    pkg_configdict["USE"] = pkg_configdict["USE"] + " " + self.puse
                 else:
-                    pkg_configdict["USE"] = pkg_use
+                    pkg_configdict["USE"] = self.puse
 
         elif previous_penv:
             has_changed = True
@@ -3098,6 +3094,14 @@ class config:
         self.features._features.update(self.get("FEATURES", "").split())
         self.features._sync_env_var()
         self.features._validate()
+
+        # --cycle-break USE changes override even the calling
+        # environment, since the resolver relies on them.
+        for x in self._cycle_use.split():
+            if x[:1] == "-":
+                myflags.discard(x[1:])
+            else:
+                myflags.add(x)
 
         myflags.update(self.useforce)
         arch = self.configdict["defaults"].get("ARCH")
