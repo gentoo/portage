@@ -4679,6 +4679,7 @@ class depgraph:
                             cross=self._cross(pkg.root),
                             runtime=True,
                             buildtime_root=True,
+                            optional=True,
                         ),
                     ),
                 )
