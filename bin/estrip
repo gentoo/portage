@@ -56,6 +56,31 @@ save_elf_sources() {
 		"${x}")
 }
 
+# Usage: list_elf_sources <elf>
+#
+# Records the source files of an object that is not to be modified, so that
+# they are installed. Unlike save_elf_sources, it does not rewrite the paths in
+# the debugging information to refer to the installed sources, since that
+# would modify the object (which would, for example, invalidate the signature
+# of a kernel module).
+list_elf_sources() {
+	local x=$1
+
+	# shellcheck disable=2317
+	if ! hash "${name_of[debugedit]}" 2>/dev/null; then
+		stash_warning <<-'EOF'
+		FEATURES=installsources requires the debugedit binary, which was not found!
+		EOF
+		list_elf_sources() { :; }
+		return
+	fi
+
+	# Without -d or -i, debugedit opens the object read-only.
+	"${name_of[debugedit]}" -b "${WORKDIR}" \
+		-l "${tmpdir}/sources/${x##*/}.${BASHPID}" \
+		"${x}"
+}
+
 # Try to create a symlink. Return success if it already exists.
 __try_symlink() {
 	local target=$1 name=$2
@@ -583,9 +608,23 @@ if (( do_prepstrip )); then
 		} | LC_ALL=C sort -u
 	)
 else
+	declare -A queued list_only
 	while IFS= read -d '' -r x ; do
+		queued[${x%.estrip}]=1
 		estrip_files+=( "${x%.estrip}" )
 	done < <(printf '%s\0' "${ED}" | find0 -name '*.estrip' -delete -print0)
+
+	# Also list the sources of the objects that are not to be stripped, so
+	# that they are installed, as STRIP_MASK allows in EAPIs without dostrip
+	# (bug #799260). These objects are left as they are (see
+	# list_elf_sources).
+	if (( has_feature[installsources] && ! has_restriction[installsources] )); then
+		while IFS= read -r x; do
+			[[ ${queued[${x}]} ]] && continue
+			list_only[${x}]=1
+			estrip_files+=( "${x}" )
+		done < <(list_needed_objects)
+	fi
 fi
 
 if (( ${#estrip_files[@]} )); then
@@ -614,7 +653,7 @@ for inode_link in *; do
 	test -e "${inode_link}" || continue
 	# shellcheck disable=2094
 	while IFS= read -r x; do
-		if (( do_banner )); then
+		if (( do_banner )) && [[ ! ${list_only[${x}]} ]]; then
 			__vecho "strip: ${name_of[strip]} ${portage_strip_flags[*]}"
 			do_banner=0
 		fi
@@ -623,6 +662,13 @@ for inode_link in *; do
 		__multijob_child_init
 		f=${file_description[${x}]}
 		[[ -z ${f} ]] && exit 0
+
+		if [[ ${list_only[${x}]} ]]; then
+			if [[ ${f} == *SB\ @(?(pie )executable|shared object|relocatable)* ]]; then
+				list_elf_sources "${x}"
+			fi
+			exit 0
+		fi
 
 		if (( do_skip )); then
 			do_strip=0

@@ -16,7 +16,16 @@ MODULE_SIG_MAGIC = b"~Module signature appended~\n"
 class EstripTestCase(TestCase):
     def setUp(self):
         super().setUp()
-        for tool in ("cc", "ld", "debugedit", "file", "readelf", "scanelf", "strip"):
+        for tool in (
+            "cc",
+            "ld",
+            "debugedit",
+            "file",
+            "readelf",
+            "rsync",
+            "scanelf",
+            "strip",
+        ):
             if shutil.which(tool) is None:
                 self.skipTest(f"{tool} not found")
 
@@ -69,7 +78,7 @@ class EstripTestCase(TestCase):
         self.needed.append(path)
         return dest
 
-    def estrip(self, *args, features="installsources"):
+    def estrip(self, *args, features="installsources", restrict=""):
         # NEEDED lists every ELF object, as install_qa_check writes it.
         with open(os.path.join(self.builddir, "build-info", "NEEDED"), "w") as f:
             f.writelines(f"{path} \n" for path in self.needed)
@@ -87,7 +96,7 @@ class EstripTestCase(TestCase):
             "PORTAGE_BIN_PATH": PORTAGE_BIN_PATH,
             "PORTAGE_PYM_PATH": PORTAGE_PYM_PATH,
             "FEATURES": features,
-            "PORTAGE_RESTRICT": "",
+            "PORTAGE_RESTRICT": restrict,
             "MAKEOPTS": "-j1",
         }
         proc = subprocess.run(
@@ -104,10 +113,14 @@ class EstripTestCase(TestCase):
         ).stdout
         return b".debug_info" in sections
 
+    def source_installed(self, name):
+        return os.path.isfile(os.path.join(self.image, "usr/src/debug/cat/pkg-1", name))
+
     def testDostripExcludedUntouched(self):
         """An object excluded with dostrip -x must be left exactly as
         installed, even with FEATURES=installsources, or the signature of
-        a kernel module is lost."""
+        a kernel module is lost. Its sources are still installed
+        (bug #799260)."""
         module = self.install_module("/lib/modules/6.1/extra/foo.ko")
         library = self.install_library("/usr/lib64/libfoo.so")
         with open(module, "rb") as f:
@@ -120,5 +133,26 @@ class EstripTestCase(TestCase):
 
         with open(module, "rb") as f:
             self.assertEqual(f.read(), module_contents)
+        self.assertTrue(self.source_installed("foo.c"))
         # The queued library is still stripped.
         self.assertFalse(self.has_debug_info(library))
+        self.assertTrue(self.source_installed("bar.c"))
+
+    def testRestrictStripUntouched(self):
+        """With RESTRICT=strip, nothing is queued for stripping, so every
+        object is left as installed, but its sources are installed."""
+        module = self.install_module("/lib/modules/6.1/extra/foo.ko")
+        library = self.install_library("/usr/lib64/libfoo.so")
+        contents = {}
+        for path in (module, library):
+            with open(path, "rb") as f:
+                contents[path] = f.read()
+
+        # PORTAGE_DOSTRIP starts out empty with RESTRICT=strip.
+        self.estrip("--dequeue", restrict="strip")
+
+        for path, data in contents.items():
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), data, path)
+        self.assertTrue(self.source_installed("foo.c"))
+        self.assertTrue(self.source_installed("bar.c"))
