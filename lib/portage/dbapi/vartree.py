@@ -1985,6 +1985,7 @@ class dblink:
         self._protect_obj = None
         self._pipe = pipe
         self._postinst_failure = False
+        self._replaced_unmerge_failure = False
 
         # When necessary, this attribute is modified for
         # compliance with RESTRICT=preserve-libs.
@@ -2479,8 +2480,13 @@ class dblink:
         @type preserve_paths: set
         @rtype: Integer
         @return:
-        1. os.EX_OK if everything went well.
-        2. return code of the failed phase (for prerm, postrm, cleanrm)
+        1. os.EX_OK if the package was removed. A failed pkg_postrm is
+           only logged, unless this is a replacement.
+        2. 1 for a replacement (preserve_paths given) in which pkg_prerm or
+           pkg_postrm failed, or could not run because the installed EAPI
+           is unsupported. The files are removed regardless.
+        3. otherwise the nonzero status of the security check, the
+           pre-unmerge backup or pkg_prerm, with nothing removed.
         """
         from portage.package.ebuild.doebuild import (
             doebuild_environment,
@@ -2516,6 +2522,7 @@ class dblink:
         # When others_in_slot is not None, the backup has already been
         # handled by the caller.
         caller_handles_backup = others_in_slot is not None
+        unmerge_with_replacement = preserve_paths is not None
 
         # When others_in_slot is supplied, the security check has already been
         # done for this slot, so it shouldn't be repeated until the next
@@ -2611,10 +2618,6 @@ class dblink:
                     )
                     return retval
 
-            self._prune_plib_registry(
-                unmerge=True, needed=needed, preserve_paths=preserve_paths
-            )
-
             # Log the error after PORTAGE_LOG_FILE is initialized
             # by prepare_build_dirs above.
             if eapi_unsupported:
@@ -2636,7 +2639,6 @@ class dblink:
                 phase.start()
                 retval = phase.wait()
 
-                # XXX: Decide how to handle failures here.
                 if retval != os.EX_OK:
                     failures += 1
                     showMessage(
@@ -2644,6 +2646,12 @@ class dblink:
                         level=logging.ERROR,
                         noiselevel=-1,
                     )
+                    # Nothing has been removed yet, so stop and leave the
+                    # package installed. A replacement must go on: the new
+                    # instance is already merged, and treewalk() drops this
+                    # one from the vdb whatever we return.
+                    if not unmerge_with_replacement:
+                        return retval
             elif "postrm" in run_phases:
                 # Under FEATURES=keeptemp, ${T} may hold an environment from
                 # an earlier run, which postrm would use instead of extracting
@@ -2652,6 +2660,12 @@ class dblink:
                     os.unlink(os.path.join(self.settings["T"], "environment"))
                 except FileNotFoundError:
                     pass
+
+            # After prerm, since this moves preserved libraries out of
+            # CONTENTS, which a failed prerm must leave intact.
+            self._prune_plib_registry(
+                unmerge=True, needed=needed, preserve_paths=preserve_paths
+            )
 
             # Members of an _fs_lock_group remove files concurrently.
             self.vartree.dbapi._fs_lock(exclude_group=False)
@@ -2672,7 +2686,8 @@ class dblink:
                 phase.start()
                 retval = phase.wait()
 
-                # XXX: Decide how to handle failures here.
+                # The files are gone by now, so report the failure but
+                # still let the caller drop the package from the vdb.
                 if retval != os.EX_OK:
                     failures += 1
                     showMessage(
@@ -2733,7 +2748,8 @@ class dblink:
 
                 self._elog_process(phasefilter=("prerm", "postrm"))
 
-                if retval == os.EX_OK:
+                # Keep the log of a failed prerm even when postrm succeeded.
+                if retval == os.EX_OK and not failures:
                     try:
                         doebuild_environment(
                             myebuildpath,
@@ -2795,7 +2811,6 @@ class dblink:
             )
             self._send_mtimes(ldpath_mtimes)
 
-        unmerge_with_replacement = preserve_paths is not None
         if not unmerge_with_replacement:
             # When there's a replacement package which calls us via treewalk,
             # treewalk will automatically call _prune_plib_registry for us.
@@ -2804,6 +2819,8 @@ class dblink:
             # is intended to be used _prior_ to unmerge, not after.
             self._prune_plib_registry()
 
+        if failures and unmerge_with_replacement:
+            return 1
         return os.EX_OK
 
     def _display_merge(self, msg, level=0, noiselevel=0):
@@ -5180,10 +5197,12 @@ class dblink:
                 emerge_log(_(" >>> unmerge success: %s") % (dblnk.mycpv,))
             else:
                 emerge_log(_(" !!! unmerge FAILURE: %s") % (dblnk.mycpv,))
+                self._replaced_unmerge_failure = True
 
+            # Drop the old entry even if a removal phase failed: this
+            # instance is merged already and owns the slot now.
             self.lockdb()
             try:
-                # TODO: Check status and abort if necessary.
                 dblnk.delete()
             finally:
                 self.unlockdb()
@@ -6202,8 +6221,13 @@ class dblink:
             if not parallel_install:
                 self.unlockdb()
 
-        if retval == os.EX_OK and self._postinst_failure:
-            retval = portage.const.RETURNCODE_POSTINST_FAILURE
+        if retval == os.EX_OK:
+            if self._postinst_failure and self._replaced_unmerge_failure:
+                retval = portage.const.RETURNCODE_POSTINST_AND_REPLACED_UNMERGE_FAILURE
+            elif self._postinst_failure:
+                retval = portage.const.RETURNCODE_POSTINST_FAILURE
+            elif self._replaced_unmerge_failure:
+                retval = portage.const.RETURNCODE_REPLACED_UNMERGE_FAILURE
 
         return retval
 

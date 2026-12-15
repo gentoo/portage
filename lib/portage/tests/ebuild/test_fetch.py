@@ -10,8 +10,9 @@ import shutil
 import signal
 import tempfile
 import types
+from unittest import mock
 
-from _emerge.EbuildFetcher import EbuildFetcher
+from _emerge.EbuildFetcher import EbuildFetcher, _EbuildFetcherProcess
 from _emerge.Package import Package
 
 import portage
@@ -503,6 +504,16 @@ class EbuildFetchTestCase(TestCase):
                 loop.run_until_complete(
                     self._test_interrupt(loop, server, async_fetch, pkg, ebuild_path)
                 )
+
+                # Test a fetch that fails because the server has no files.
+                served = dict(content)
+                content.clear()
+                with mock.patch.object(_EbuildFetcherProcess, "_eerror") as eerror:
+                    self.assertNotEqual(
+                        loop.run_until_complete(async_fetch(pkg, ebuild_path)), 0
+                    )
+                content.update(served)
+                eerror.assert_called_once_with([f"Fetch failed for '{pkg.cpv}'"])
 
                 # Test empty files in DISTDIR
                 for k in settings["AA"].split():

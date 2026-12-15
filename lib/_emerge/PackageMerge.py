@@ -8,7 +8,12 @@ from _emerge.CompositeTask import CompositeTask
 
 
 class PackageMerge(CompositeTask):
-    __slots__ = ("is_system_pkg", "merge", "postinst_failure")
+    __slots__ = (
+        "is_system_pkg",
+        "merge",
+        "postinst_failure",
+        "replaced_unmerge_failure",
+    )
 
     def _should_show_status(self):
         return (
@@ -55,10 +60,13 @@ class PackageMerge(CompositeTask):
 
     def _install_exit(self, task):
         self.postinst_failure = getattr(task, "postinst_failure", None)
+        self.replaced_unmerge_failure = getattr(task, "replaced_unmerge_failure", None)
 
         pkg = self.merge.pkg
         pkg_count = self.merge.pkg_count
 
+        # A failed removal of the replaced instance is reported for that
+        # instance: this one was merged.
         if self.postinst_failure:
             action_desc = "Failed"
             preposition = "in"

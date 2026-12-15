@@ -15,11 +15,19 @@ ECLASS = (
     'marker_pkg_postrm() { echo "${MARKER}" > "${EROOT}/marker" || die; }',
 )
 
+# Installs one file and fails the given phase while ${EROOT}/fail exists.
+FAILING_PHASE = """S="${WORKDIR}"
+src_install() { mkdir -p "${ED}/usr/share/${PN}" && touch "${ED}/usr/share/${PN}/file" || die; }
+pkg_%s() { [[ ! -e ${EROOT}/fail ]] || die; }
+"""
+# A postrm that succeeds after the failed prerm.
+PRERM_FAILS = FAILING_PHASE % "prerm" + "pkg_postrm() { :; }\n"
+
 
 class UnmergePhasesTestCase(TestCase):
     """
-    A postrm that runs without a prerm before it must still see the
-    package's saved environment.
+    How the package phases around a merge or an unmerge run, and what a
+    failure in one of them leaves behind.
     """
 
     def setUp(self):
@@ -29,6 +37,13 @@ class UnmergePhasesTestCase(TestCase):
                 "MISC_CONTENT": 'inherit marker\n\nS="${WORKDIR}"\nMARKER=real',
             },
             "dev-libs/B-1": {"EAPI": "8", "MISC_CONTENT": 'S="${WORKDIR}"'},
+            "dev-libs/C-1": {"EAPI": "8", "MISC_CONTENT": PRERM_FAILS},
+            "dev-libs/C-2": {"EAPI": "8", "MISC_CONTENT": PRERM_FAILS},
+            "dev-libs/D-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postrm"},
+            "dev-libs/D-2": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postrm"},
+            "dev-libs/E-1": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postinst"},
+            "dev-libs/F-1": {"EAPI": "8", "MISC_CONTENT": PRERM_FAILS},
+            "dev-libs/F-2": {"EAPI": "8", "MISC_CONTENT": FAILING_PHASE % "postinst"},
         }
         self.playground = ResolverPlayground(
             ebuilds=ebuilds,
@@ -70,7 +85,7 @@ class UnmergePhasesTestCase(TestCase):
     def tearDown(self):
         self.playground.cleanup()
 
-    def emerge(self, *args):
+    def emerge(self, *args, success=True):
         proc = subprocess.run(
             (
                 portage._python_interpreter,
@@ -85,8 +100,76 @@ class UnmergePhasesTestCase(TestCase):
             encoding="utf-8",
             errors="replace",
         )
-        self.assertEqual(proc.returncode, os.EX_OK, proc.stdout)
+        self.assertEqual(proc.returncode == os.EX_OK, success, proc.stdout)
         return proc.stdout
+
+    def installed(self, pn):
+        """Return whether the package's vdb entry and its file both exist."""
+        vdb = os.path.exists(
+            os.path.join(self.eroot, "var", "db", "pkg", "dev-libs", f"{pn}-1")
+        )
+        file = os.path.exists(os.path.join(self.eroot, "usr", "share", pn, "file"))
+        self.assertEqual(vdb, file, f"vdb entry and files of {pn} disagree")
+        return vdb
+
+    def unmerge_log(self, pf):
+        """Return the log path that a failed removal phase points at."""
+        return os.path.join(
+            self.tmpdir, "._unmerge_", "dev-libs", pf, "temp", "build.log"
+        )
+
+    def test_prerm_failure_keeps_package(self):
+        self.emerge("--oneshot", "=dev-libs/C-1")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        self.emerge("-C", "dev-libs/C", success=False)
+        self.assertTrue(self.installed("C"))
+        self.assertTrue(os.path.exists(self.unmerge_log("C-1")))
+        os.unlink(os.path.join(self.eroot, "fail"))
+        self.emerge("-C", "dev-libs/C")
+        self.assertFalse(self.installed("C"))
+
+    def test_prerm_failure_replacement(self):
+        # The new instance is already merged when the old one's prerm runs,
+        # so the replacement goes on, but emerge reports the failure.
+        self.emerge("--oneshot", "=dev-libs/C-1")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        out = self.emerge("--oneshot", "=dev-libs/C-2", success=False)
+        self.assertIn("Failed to unmerge dev-libs/C-1", out)
+        self.assertNotIn("Failed dev-libs/C-2", out)
+        vdb = os.path.join(self.eroot, "var", "db", "pkg", "dev-libs")
+        self.assertEqual(os.listdir(vdb), ["C-2"])
+        self.assertTrue(os.path.exists(self.unmerge_log("C-1")))
+
+    def test_postrm_failure_removes_package(self):
+        self.emerge("--oneshot", "dev-libs/D")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        self.emerge("-C", "dev-libs/D")
+        self.assertFalse(self.installed("D"))
+
+    def test_postrm_failure_replacement(self):
+        self.emerge("--oneshot", "=dev-libs/D-1")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        out = self.emerge("--oneshot", "=dev-libs/D-2", success=False)
+        self.assertIn("Failed to unmerge dev-libs/D-1", out)
+        vdb = os.path.join(self.eroot, "var", "db", "pkg", "dev-libs")
+        self.assertEqual(os.listdir(vdb), ["D-2"])
+
+    def test_postinst_and_replaced_unmerge_failure(self):
+        self.emerge("--oneshot", "=dev-libs/F-1")
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        out = self.emerge("--oneshot", "=dev-libs/F-2", success=False)
+        self.assertIn("Failed to execute postinst for dev-libs/F-2", out)
+        self.assertIn("Failed to unmerge dev-libs/F-1", out)
+        vdb = os.path.join(self.eroot, "var", "db", "pkg", "dev-libs")
+        self.assertEqual(os.listdir(vdb), ["F-2"])
+
+    def test_postinst_failure_reported(self):
+        # The package stays merged, and emerge reports the failure without
+        # treating it as a failed install.
+        open(os.path.join(self.eroot, "fail"), "w").close()
+        out = self.emerge("--oneshot", "dev-libs/E", success=False)
+        self.assertIn("Failed to execute postinst for dev-libs/E-1", out)
+        self.assertTrue(self.installed("E"))
 
     def marker(self):
         with open(os.path.join(self.eroot, "marker")) as f:
