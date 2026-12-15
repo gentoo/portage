@@ -1,4 +1,4 @@
-# Copyright 2005-2012 Gentoo Foundation
+# Copyright 2005-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import os
@@ -38,6 +38,9 @@ class WorldHandler:
 
         sets = self._sets
         world_atoms = list(sets["selected"])
+        # Invalid entries are left out of the set when the world file is
+        # loaded, so the loop below never sees them.
+        self.invalid.extend(sets["selected"].invalid_atoms)
         maxval = len(world_atoms)
         if onProgress:
             onProgress(maxval, 0)
@@ -104,7 +107,7 @@ class WorldHandler:
             self._check_world(onProgress)
             after = set(self.okay)
             errors = []
-            if before != after:
+            if before != after or self.invalid:
                 try:
                     world_set.replace(self.okay)
                 except portage.exception.PortageException:

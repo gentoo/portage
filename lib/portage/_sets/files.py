@@ -1,4 +1,4 @@
-# Copyright 2007-2023 Gentoo Authors
+# Copyright 2007-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import errno
@@ -265,6 +265,15 @@ class WorldSelectedSet(EditablePackageSet):
     def cleanPackage(self, vardb, cpv):
         self._pkgset.cleanPackage(vardb, cpv)
 
+    @property
+    def invalid_atoms(self):
+        """
+        Entries in the world file that are not valid atoms. They are
+        left out of the set, and are dropped when the set is written.
+        """
+        self._load()
+        return self._pkgset.invalid_atoms
+
     def singleBuilder(self, options, settings, trees):
         return WorldSelectedSet(settings["EROOT"])
 
@@ -280,9 +289,13 @@ class WorldSelectedPackagesSet(EditablePackageSet):
         self._filename = os.path.join(eroot, WORLD_FILE)
         self.loader = ItemFileLoader(self._filename, self._validate)
         self._mtime = None
+        self.invalid_atoms = []
 
     def _validate(self, atom):
-        return ValidAtomValidator(atom, allow_repo=True)
+        if ValidAtomValidator(atom, allow_repo=True):
+            return True
+        self.invalid_atoms.append(atom)
+        return False
 
     def write(self):
         write_atomic(
@@ -297,6 +310,7 @@ class WorldSelectedPackagesSet(EditablePackageSet):
         except OSError:
             mtime = None
         if not self._loaded or self._mtime != mtime:
+            self.invalid_atoms = []
             try:
                 data, errors = self.loader.load()
                 for fname in errors:

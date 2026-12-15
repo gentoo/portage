@@ -1,4 +1,4 @@
-# Copyright 1998-2020, 2023 Gentoo Authors
+# Copyright 1998-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import functools
@@ -8,7 +8,6 @@ import shutil
 import socket
 import tempfile
 
-import pytest
 from _emerge.PipeReader import PipeReader
 
 from portage.tests import TestCase
@@ -111,13 +110,7 @@ class PipeReaderTestCase(TestCase):
                     cleanup()
 
 
-@pytest.mark.xfail()  # This fails sometimes, that's the reason of xfail here
 class PipeReaderArrayTestCase(PipeReaderTestCase):
     _use_array = True
     # sleep allows reliable triggering of the failure mode on fast computers
     _echo_cmd = "sleep 0.1 ; echo -n '%s'"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # https://bugs.python.org/issue5380
-        # https://bugs.pypy.org/issue956
