@@ -9865,6 +9865,33 @@ class depgraph:
                                 libc_pkg, pkg, priority=DepPriority(buildtime=True)
                             )
 
+    def _drop_noop_binpkg_entries(self):
+        """
+        Drop entries from the scheduler graph and the serialized task cache for
+        packages that won't be installed and don't need to be built or fetched
+        because a suitable binpkg is already locally available. Don't do this
+        with --fetchonly though because that always verifies downloads, even
+        when they're already present.
+        """
+        if "--fetchonly" in self._frozen_config.myopts:
+            return
+
+        graph = self._dynamic_config._scheduler_graph
+        removals = set()
+
+        for pkg in graph:
+            if self.will_buildpkgonly(pkg) and pkg.type_name == "binary":
+                bintree = self._frozen_config.trees[pkg.root]["bintree"]
+                if not bintree.download_required(pkg.cpv):
+                    removals.add(pkg)
+
+        graph.difference_update(removals)
+        self._dynamic_config._serialized_tasks_cache = tuple(
+            pkg
+            for pkg in self._dynamic_config._serialized_tasks_cache
+            if pkg not in removals
+        )
+
     def schedulerGraph(self):
         """
         The scheduler graph is identical to the normal one except that
@@ -9882,7 +9909,6 @@ class depgraph:
 
         # NOTE: altlist initializes self._dynamic_config._scheduler_graph
         mergelist = self.altlist()
-        self._implicit_libc_deps(mergelist)
 
         # Break DepPriority.satisfied attributes which reference
         # installed Package instances.
@@ -13679,6 +13705,11 @@ def _backtrack_depgraph(
         mydepgraph.set_backtrack_restart_causes(backtracked, restart_causes)
 
     mydepgraph._dynamic_config.gather_buildpkgonly_bdeps(frozen_config)
+
+    if success:
+        mydepgraph._implicit_libc_deps(mydepgraph.altlist())
+        mydepgraph._drop_noop_binpkg_entries()
+
     return (success, mydepgraph, favorites, backtracked, max_retries)
 
 
@@ -13826,6 +13857,11 @@ def _resume_depgraph(
             break
 
     mydepgraph._dynamic_config.gather_buildpkgonly_bdeps(frozen_config)
+
+    if success:
+        mydepgraph._implicit_libc_deps(mydepgraph.altlist())
+        mydepgraph._drop_noop_binpkg_entries()
+
     return (success, mydepgraph, dropped_tasks)
 
 

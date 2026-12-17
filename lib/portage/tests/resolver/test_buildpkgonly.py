@@ -81,6 +81,24 @@ class BuildPkgTestCase(TestCase):
                 ],
             ),
             ResolverPlaygroundTestCase(
+                ["dev-libs/BP"],
+                success=True,
+                options={"--buildpkgonly": True},
+                mergelist=["dev-libs/BP-0{buildpkgonly}"],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/BP"],
+                success=True,
+                options={"--buildpkgonly": True, "--usepkg": True},
+                mergelist=[],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/BP"],
+                success=True,
+                options={"--buildpkgonly": True, "--usepkg": True, "--fetchonly": True},
+                mergelist=["[binary]dev-libs/BP-0-1{buildpkgonly}"],
+            ),
+            ResolverPlaygroundTestCase(
                 ["app-misc/A"],
                 success=True,
                 options={"--buildpkgonly": "if-possible"},
@@ -198,6 +216,24 @@ class BuildPkgTestCase(TestCase):
                 ],
             ),
             ResolverPlaygroundTestCase(
+                ["dev-libs/BP"],
+                success=True,
+                options={"--buildpkgonly": True},
+                mergelist=["dev-libs/BP-0{targetroot}{buildpkgonly}"],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/BP"],
+                success=True,
+                options={"--buildpkgonly": True, "--usepkg": True},
+                mergelist=[],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/BP"],
+                success=True,
+                options={"--buildpkgonly": True, "--usepkg": True, "--fetchonly": True},
+                mergelist=["[binary]dev-libs/BP-0-1{targetroot}{buildpkgonly}"],
+            ),
+            ResolverPlaygroundTestCase(
                 ["app-misc/A"],
                 success=True,
                 options={"--buildpkgonly": "if-possible"},
@@ -305,7 +341,6 @@ class BuildPkgTestCase(TestCase):
                     "--usepkg": True,
                 },
                 mergelist=[
-                    "[binary]dev-libs/BP-0-1{targetroot}{buildpkgonly}",
                     "[binary]dev-libs/BP-0-1",
                 ],
             ),
