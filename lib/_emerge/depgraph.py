@@ -715,6 +715,7 @@ class _dynamic_depgraph_config:
         # Cleared by depgraph._invalidate_probe_caches().
         self._select_atoms_probe_cache = {}
         self._slot_op_update_probe_cache = {}
+        self._slot_op_reverse_deps_cache = {}
 
         # Binary packages that have been rejected because they
         # didn't match the user's config. It maps packages to a set
@@ -890,12 +891,6 @@ class depgraph:
         self._select_atoms_parent = None
 
         self.query = UserQuery(myopts).query
-
-        # Set up a per-instance memoization cache for the
-        # _slot_operator_check_reverse_dependencies() method:
-        self._slot_operator_check_reverse_dependencies = functools.lru_cache(
-            maxsize=1000
-        )(self._slot_operator_check_reverse_dependencies)
 
         self._virt_deps_visible_recursion = set()
         self._virtual_cycle = None
@@ -2650,8 +2645,6 @@ class depgraph:
 
         return None
 
-    # This method is memoized on a per-instance basis via a decorator applied
-    # in __init__().
     def _slot_operator_check_reverse_dependencies(
         self, existing_pkg, candidate_pkg, replacement_parent=None
     ):
@@ -2659,6 +2652,38 @@ class depgraph:
         Check if candidate_pkg satisfies all of existing_pkg's non-
         slot operator parents.
         """
+        if "--debug" in self._frozen_config.myopts:
+            # Keep the per-call debug output.
+            return self._slot_operator_check_reverse_dependencies_uncached(
+                existing_pkg, candidate_pkg, replacement_parent
+            )
+
+        key = (existing_pkg, candidate_pkg, replacement_parent)
+        cache = self._dynamic_config._slot_op_reverse_deps_cache
+        try:
+            cached = cache[key]
+        except KeyError:
+            _probe_cache_misses["slot_operator_check_reverse_dependencies"] += 1
+            cached = cache[key] = (
+                self._slot_operator_check_reverse_dependencies_uncached(
+                    existing_pkg, candidate_pkg, replacement_parent
+                )
+            )
+            return cached
+        _probe_cache_hits["slot_operator_check_reverse_dependencies"] += 1
+
+        if _verify_probe_caches:
+            if cached != self._slot_operator_check_reverse_dependencies_uncached(
+                existing_pkg, candidate_pkg, replacement_parent
+            ):
+                raise AssertionError(
+                    f"stale _slot_operator_check_reverse_dependencies result for {existing_pkg}"
+                )
+        return cached
+
+    def _slot_operator_check_reverse_dependencies_uncached(
+        self, existing_pkg, candidate_pkg, replacement_parent
+    ):
         debug = "--debug" in self._frozen_config.myopts
         built_slot_operator_parents = set()
         for parent, atom in self._dynamic_config._parent_atoms.get(existing_pkg, []):
@@ -3299,6 +3324,7 @@ class depgraph:
         """
         self._dynamic_config._select_atoms_probe_cache.clear()
         self._dynamic_config._slot_op_update_probe_cache.clear()
+        self._dynamic_config._slot_op_reverse_deps_cache.clear()
 
     def _select_atoms_probe(self, root, pkg):
         use = self._pkg_use_enabled(pkg)
@@ -3745,6 +3771,7 @@ class depgraph:
                     root=dep.parent.root,
                 )
                 self._dynamic_config._blocker_parents.add(blocker, dep.parent)
+                self._invalidate_probe_caches()
             return 1
 
         if dep.child is None:
@@ -4428,6 +4455,9 @@ class depgraph:
                             priority=priority,
                         )
 
+        if modified:
+            # The digraph.add() calls above bypass _add_pkg().
+            self._invalidate_probe_caches()
         return modified
 
     def _remove_pkg(self, pkg, remove_orphans=True):
@@ -9314,6 +9344,8 @@ class depgraph:
         be called earlier, in order to get a preview of the blocker data, but
         then it needs to be called again after the graph is complete.
         """
+
+        self._invalidate_probe_caches()
 
         # The _in_blocker_conflict method needs to assert that this method
         # has been called before it, by checking that it is not None.
