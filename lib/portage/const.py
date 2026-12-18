@@ -201,6 +201,7 @@ SUPPORTED_FEATURES = frozenset(
         "keeptemp",
         "keepwork",
         "lmirror",
+        "masked-use",
         "merge-sync",
         "merge-use-vdb",
         "merge-wait",

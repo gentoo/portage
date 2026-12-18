@@ -214,6 +214,14 @@ _eapi_attrs = collections.namedtuple(
 _masked_use_eapis = frozenset(["10-pre"])
 
 
+def eapi_masked_use_enabled(eapi: Optional[str], features) -> bool:
+    """
+    Return whether MASKED_USE takes effect for a package of the given EAPI
+    with the given FEATURES. FEATURES=masked-use enables it in any EAPI.
+    """
+    return "masked-use" in features or _get_eapi_attrs(eapi).masked_use
+
+
 class Eapi:
     ALL_EAPIS = (
         "0",

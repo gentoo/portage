@@ -798,9 +798,6 @@ if [[ ${EBUILD_PHASE} = depend ]] ; then
 	if ! ___eapi_has_IDEPEND; then
 		unset -v IDEPEND
 	fi
-	if ! ___eapi_has_MASKED_USE; then
-		unset -v MASKED_USE
-	fi
 
 	INHERIT=${PORTAGE_EXPLICIT_INHERIT}
 
