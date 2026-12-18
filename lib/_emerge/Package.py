@@ -17,7 +17,7 @@ from portage.dep import (
     use_reduce,
 )
 from portage.dep.soname.parse import parse_soname_deps
-from portage.eapi import _get_eapi_attrs
+from portage.eapi import _get_eapi_attrs, eapi_masked_use_enabled
 from portage.exception import InvalidData, InvalidDependString
 from portage.util import split_interned
 from portage.versions import _pkg_str, _unknown_repo
@@ -410,23 +410,21 @@ class Package(Task):
 
         k = "MASKED_USE"
         v = self._metadata.get(k)
-        if v and not self.built:
-            if not _get_eapi_attrs(eapi).masked_use:
-                self._invalid_metadata(
-                    "EAPI.incompatible",
-                    f"MASKED_USE set, but EAPI='{eapi}' doesn't allow it",
+        if (
+            v
+            and not self.built
+            and eapi_masked_use_enabled(eapi, self.root_config.settings.features)
+        ):
+            try:
+                get_masked_use(
+                    v,
+                    (),
+                    is_valid_flag=self.iuse.is_valid_flag,
+                    eapi=eapi,
+                    matchall=True,
                 )
-            else:
-                try:
-                    get_masked_use(
-                        v,
-                        (),
-                        is_valid_flag=self.iuse.is_valid_flag,
-                        eapi=eapi,
-                        matchall=True,
-                    )
-                except InvalidDependString as e:
-                    self._invalid_metadata(k + ".syntax", f"{k}: {e}")
+            except InvalidDependString as e:
+                self._invalid_metadata(k + ".syntax", f"{k}: {e}")
 
         k = "SRC_URI"
         v = self._metadata.get(k)
