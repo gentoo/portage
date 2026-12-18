@@ -1,4 +1,4 @@
-# Copyright 1999-2025 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import io
@@ -10,6 +10,7 @@ import portage
 
 from _emerge.CompositeTask import CompositeTask
 from _emerge.EbuildPhase import EbuildPhase
+from portage.util._async.AsyncTaskFuture import AsyncTaskFuture
 
 
 class EbuildBinpkg(CompositeTask):
@@ -76,10 +77,11 @@ class EbuildBinpkg(CompositeTask):
             sys.stdout = out
             sys.stderr = out
 
-            self._binpkg_info = bintree.inject(
+            inject_future = bintree.async_inject(
                 pkg.cpv,
                 current_pkg_path=self._binpkg_tmpfile,
                 allocated_pkg_path=self.pkg_allocated_path,
+                loop=self.scheduler,
             )
 
         finally:
@@ -94,7 +96,23 @@ class EbuildBinpkg(CompositeTask):
                     background=self.background,
                 )
 
-        self._current_task = None
+        self._start_task(AsyncTaskFuture(future=inject_future), self._inject_exit)
+
+    def _inject_exit(self, inject_task):
+        if self._default_exit(inject_task) != os.EX_OK:
+            if not inject_task.cancelled:
+                # The package was valid, so this is an unexpected failure
+                # while moving it into place or updating the index.
+                self.scheduler.output(
+                    f"!!! Failed to inject binary package '{self._binpkg_tmpfile}': "
+                    f"{inject_task.future.exception()}\n",
+                    log_path=self.settings.get("PORTAGE_LOG_FILE"),
+                    background=self.background,
+                )
+            self.wait()
+            return
+
+        self._binpkg_info = inject_task.future.result()
         self.returncode = 1 if self._binpkg_info is None else os.EX_OK
         self.wait()
 

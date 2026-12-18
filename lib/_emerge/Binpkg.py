@@ -1,4 +1,4 @@
-# Copyright 1999-2024 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import functools
@@ -234,9 +234,7 @@ class Binpkg(CompositeTask):
             self._async_unlock_builddir(returncode=self.returncode)
             return
 
-        logger = self.logger
         pkg = self.pkg
-        pkg_count = self.pkg_count
 
         if self._fetched_pkg and self._bintree.get_local_repo_location(pkg.cpv):
             os.rename(self._fetched_pkg, self._pkg_allocated_path)
@@ -249,10 +247,11 @@ class Binpkg(CompositeTask):
                 sys.stdout = out
                 sys.stderr = out
 
-                injected_pkg = self._bintree.inject(
+                inject_future = self._bintree.async_inject(
                     pkg.cpv,
                     current_pkg_path=self._fetched_pkg,
                     allocated_pkg_path=self._pkg_allocated_path,
+                    loop=self.scheduler,
                 )
             finally:
                 sys.stdout = stdout_orig
@@ -266,16 +265,43 @@ class Binpkg(CompositeTask):
                         background=self.background,
                     )
 
-            if injected_pkg is None:
-                self._async_unlock_builddir(returncode=1)
-                return
+            self._start_task(AsyncTaskFuture(future=inject_future), self._inject_exit)
+            return
+        else:
+            pkg_path = self.pkg.root_config.trees["bintree"].getname(self.pkg.cpv)
 
-            pkg_path = self._bintree.getname(
+        self._binpkg_ready(pkg_path)
+
+    def _inject_exit(self, inject_task):
+        if self._default_exit(inject_task) != os.EX_OK:
+            if not inject_task.cancelled:
+                # The package was valid, so this is an unexpected failure
+                # while moving it into place or updating the index.
+                self.scheduler.output(
+                    f"!!! Failed to inject binary package '{self._fetched_pkg}': "
+                    f"{inject_task.future.exception()}\n",
+                    log_path=self.settings.get("PORTAGE_LOG_FILE"),
+                    background=self.background,
+                )
+            self._async_unlock_builddir(returncode=self.returncode)
+            return
+
+        injected_pkg = inject_task.future.result()
+        if injected_pkg is None:
+            self._async_unlock_builddir(returncode=1)
+            return
+
+        self._binpkg_ready(
+            self._bintree.getname(
                 injected_pkg,
                 allocate_new=False,
             )
-        else:
-            pkg_path = self.pkg.root_config.trees["bintree"].getname(self.pkg.cpv)
+        )
+
+    def _binpkg_ready(self, pkg_path):
+        logger = self.logger
+        pkg = self.pkg
+        pkg_count = self.pkg_count
 
         # This gives bashrc users an opportunity to do various things
         # such as remove binary packages after they're installed.
