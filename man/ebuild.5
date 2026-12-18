@@ -779,8 +779,10 @@ in \fBMASKED_USE\fR. To mask flag3 together with flag2, write
 The flags must be listed in \fBIUSE\fR, and the operators of
 \fBREQUIRED_USE\fR are not allowed. Values set by eclasses accumulate.
 
-This variable is experimental. It is not part of any approved EAPI
-and is only supported in \fBEAPI 10\-pre\fR.
+This variable is experimental and is not part of any approved EAPI. It
+is supported in \fBEAPI 10\-pre\fR, and in \fBEAPI 8\fR and \fBEAPI 9\fR
+when \fImasked\-use\fR is enabled in \fBFEATURES\fR (see
+\fBmake.conf\fR(5)).
 .TP
 .B RESTRICT
 This should be a space delimited list of portage features to restrict.

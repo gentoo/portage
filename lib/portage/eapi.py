@@ -210,8 +210,23 @@ _eapi_attrs = collections.namedtuple(
 )
 
 
-# Experimental EAPIs that support MASKED_USE (bug 790422).
-_masked_use_eapis = frozenset(["10-pre"])
+# EAPIs 8 and 9 only honor experimental variables with the matching FEATURES,
+# so that they can be tested with existing ebuilds. Their metadata is
+# generated regardless, so the metadata cache doesn't depend on FEATURES.
+_feature_gated_eapis = frozenset(["8", "9"])
+
+# EAPIs that support MASKED_USE (bug 790422).
+_masked_use_eapis = frozenset(["10-pre"]) | _feature_gated_eapis
+
+
+def eapi_masked_use_enabled(eapi: Optional[str], features) -> bool:
+    """
+    Return whether MASKED_USE takes effect for a package of the given EAPI
+    with the given FEATURES.
+    """
+    if eapi in _feature_gated_eapis:
+        return "masked-use" in features
+    return _get_eapi_attrs(eapi).masked_use
 
 
 class Eapi:

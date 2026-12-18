@@ -17,7 +17,7 @@ from portage.dep import (
     use_reduce,
 )
 from portage.dep.soname.parse import parse_soname_deps
-from portage.eapi import _get_eapi_attrs
+from portage.eapi import _get_eapi_attrs, eapi_masked_use_enabled
 from portage.exception import InvalidData, InvalidDependString
 from portage.util import split_interned
 from portage.versions import _pkg_str, _unknown_repo
@@ -416,7 +416,7 @@ class Package(Task):
                     "EAPI.incompatible",
                     f"MASKED_USE set, but EAPI='{eapi}' doesn't allow it",
                 )
-            else:
+            elif eapi_masked_use_enabled(eapi, self.root_config.settings.features):
                 try:
                     get_masked_use(
                         v,
