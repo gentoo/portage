@@ -279,6 +279,26 @@ use() {
 			eqawarn "QA Notice: USE Flag '${u}' not" \
 				"in IUSE for ${CATEGORY}/${PF}"
 		fi
+
+		# Runtime-switchable flags can change without a
+		# rebuild, so phase functions must not depend on them.
+		# These phases run from the installed package, where
+		# dying would block its removal, replacement, or
+		# inspection.
+		if ___eapi_has_IUSE_RUNTIME &&
+			{ ! ___eapi_IUSE_RUNTIME_needs_feature ||
+				contains_word iuse-runtime "${FEATURES}"; } &&
+			contains_word "${u}" "${IUSE_RUNTIME}"; then
+			if [[ ${EMERGE_FROM} != binary &&
+				${EBUILD_PHASE} != @(prerm|postrm|info|config) ]] ; then
+				die "USE Flag '${u}' is listed in IUSE_RUNTIME but" \
+					"referenced in ${EBUILD_PHASE} phase for ${CATEGORY}/${PF}"
+			fi
+
+			eqawarn "QA Notice: USE Flag '${u}' is listed in" \
+				"IUSE_RUNTIME but referenced in ${EBUILD_PHASE} phase" \
+				"for ${CATEGORY}/${PF}"
+		fi
 	fi
 
 	contains_word "${u}" "${USE}"

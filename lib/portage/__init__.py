@@ -444,6 +444,7 @@ auxdbkeys = (
     "IDEPEND",
     "INHERIT",
     "MASKED_USE",
+    "IUSE_RUNTIME",
 )
 
 

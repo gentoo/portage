@@ -26,7 +26,10 @@ ___eapi_has_prefix_vars()               [[ ${1-${EAPI-0}} != [0-2] ]]
 
 ___eapi_accumulates_PROPERTIES()        [[ ${1-${EAPI-0}} != [0-7] ]]
 ___eapi_accumulates_RESTRICT()          [[ ${1-${EAPI-0}} != [0-7] ]]
-___eapi_has_MASKED_USE()                [[ ${1-${EAPI-0}} == 10-pre ]]
+___eapi_has_IUSE_RUNTIME()              [[ ${1-${EAPI-0}} == @([89]|10-pre) ]]
+___eapi_has_MASKED_USE()                [[ ${1-${EAPI-0}} == @([89]|10-pre) ]]
+# EAPIs 8 and 9 only honor IUSE_RUNTIME with FEATURES=iuse-runtime.
+___eapi_IUSE_RUNTIME_needs_feature()    [[ ${1-${EAPI-0}} == [89] ]]
 
 # LEGACY VARIABLES
 

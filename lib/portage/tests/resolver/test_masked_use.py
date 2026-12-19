@@ -16,8 +16,9 @@ from portage.tests.resolver.ResolverPlayground import (
 class MaskedUseTestCase(TestCase):
     def testMaskedUseMetadata(self):
         """
-        MASKED_USE is ebuild metadata for EAPIs that support it. Like IUSE
-        and REQUIRED_USE, values set by eclasses accumulate.
+        MASKED_USE is metadata in EAPIs that support it, including EAPIs 8
+        and 9, which only honor it with FEATURES=masked-use. Like IUSE and
+        REQUIRED_USE, values set by eclasses accumulate.
         """
         ebuilds = {
             "dev-vcs/git-1": {
@@ -28,6 +29,11 @@ class MaskedUseTestCase(TestCase):
             },
             "dev-vcs/git-2": {
                 "EAPI": "9",
+                "IUSE": "perforce python_single_target_python3_13",
+                "MASKED_USE": "!perforce? ( python_single_target_python3_13 )",
+            },
+            "dev-vcs/git-3": {
+                "EAPI": "7",
                 "IUSE": "perforce python_single_target_python3_13",
                 "MASKED_USE": "!perforce? ( python_single_target_python3_13 )",
             },
@@ -46,8 +52,12 @@ class MaskedUseTestCase(TestCase):
                 portdb.aux_get("dev-vcs/git-1", ["MASKED_USE"]),
                 ["!perforce? ( python_single_target_python3_13 ) !foo? ( bar )"],
             )
+            self.assertEqual(
+                portdb.aux_get("dev-vcs/git-2", ["MASKED_USE"]),
+                ["!perforce? ( python_single_target_python3_13 )"],
+            )
             # Not supported by this EAPI, so it is not metadata.
-            self.assertEqual(portdb.aux_get("dev-vcs/git-2", ["MASKED_USE"]), [""])
+            self.assertEqual(portdb.aux_get("dev-vcs/git-3", ["MASKED_USE"]), [""])
         finally:
             playground.cleanup()
 
@@ -100,11 +110,46 @@ class MaskedUseTestCase(TestCase):
         finally:
             playground.cleanup()
 
+    def testMaskedUseInvalidFeature(self):
+        """
+        In EAPI 9, invalid MASKED_USE only masks the package with
+        FEATURES=masked-use.
+        """
+        ebuilds = {
+            "dev-libs/invalid-1": {
+                "EAPI": "9",
+                "IUSE": "a b",
+                "MASKED_USE": "|| ( a b )",
+            },
+        }
+        for features, expected in (
+            ("", {"success": True, "mergelist": ["dev-libs/invalid-1"]}),
+            ("masked-use", {"success": False}),
+        ):
+            with self.subTest(features=features):
+                test_case = ResolverPlaygroundTestCase(
+                    ["=dev-libs/invalid-1"], **expected
+                )
+                playground = ResolverPlayground(
+                    ebuilds=ebuilds,
+                    user_config={"make.conf": (f'FEATURES="{features}"',)},
+                )
+                try:
+                    playground.run_TestCase(test_case)
+                    self.assertEqual(test_case.test_success, True, test_case.fail_msg)
+                finally:
+                    playground.cleanup()
+
     def testMaskedUseSetcpv(self):
         """
         config.setcpv() disables the flags that MASKED_USE masks for the
         package's USE settings, and reports them in config.usemask.
         """
+        for features in ("", "masked-use"):
+            with self.subTest(features=features):
+                self._testMaskedUseSetcpv(features)
+
+    def _testMaskedUseSetcpv(self, features):
         py12 = "python_single_target_python3_12"
         py13 = "python_single_target_python3_13"
         iuse = frozenset(["perforce", py12, py13])
@@ -116,11 +161,13 @@ class MaskedUseTestCase(TestCase):
         ebuilds = {
             "dev-vcs/git-1": metadata,
             "dev-vcs/git-2": metadata,
-            # MASKED_USE is ignored for an EAPI that does not support it.
+            # EAPI 9 only honors MASKED_USE with FEATURES=masked-use.
             "dev-vcs/git-3": {**metadata, "EAPI": "9"},
+            # EAPI 7 doesn't support MASKED_USE.
+            "dev-vcs/git-4": {**metadata, "EAPI": "7"},
         }
         user_config = {
-            "make.conf": (f'USE="{py13}"',),
+            "make.conf": (f'USE="{py13}"', f'FEATURES="{features}"'),
             "package.use": ("=dev-vcs/git-2 perforce",),
         }
 
@@ -141,7 +188,11 @@ class MaskedUseTestCase(TestCase):
             for _ in range(2):
                 self.assertEqual(setcpv("dev-vcs/git-1"), (set(), {py12, py13}))
                 self.assertEqual(setcpv("dev-vcs/git-2"), ({"perforce", py13}, set()))
-                self.assertEqual(setcpv("dev-vcs/git-3"), ({py13}, set()))
+                if features:
+                    self.assertEqual(setcpv("dev-vcs/git-3"), (set(), {py12, py13}))
+                else:
+                    self.assertEqual(setcpv("dev-vcs/git-3"), ({py13}, set()))
+                self.assertEqual(setcpv("dev-vcs/git-4"), ({py13}, set()))
         finally:
             playground.cleanup()
 
