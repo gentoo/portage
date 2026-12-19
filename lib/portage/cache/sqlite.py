@@ -7,7 +7,6 @@ import re
 
 import portage
 from portage.cache import cache_errors, fs_template
-from portage.localization import _
 from portage.util import writemsg
 
 
@@ -170,7 +169,7 @@ class database(fs_template.FsBased):
                                 % (self._db_table["packages"]["table_name"], k)
                             )
                 else:
-                    writemsg(_("sqlite: dropping old table: %s\n") % v["table_name"])
+                    writemsg(f"sqlite: dropping old table: {v['table_name']}\n")
                     cursor.execute(f"DROP TABLE {v['table_name']}")
                     cursor.execute(v["create"])
             else:

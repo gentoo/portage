@@ -5,7 +5,6 @@ import logging
 import os
 
 import portage
-from portage.localization import _
 from portage.output import bold, colorize, yellow
 from portage.util import writemsg_level
 
@@ -16,7 +15,7 @@ def chk_updated_cfg_files(eroot, config_protect):
 
     for x in result:
         writemsg_level(
-            f"\n {colorize('WARN', '* ' + _('IMPORTANT:'))} ",
+            f"\n {colorize('WARN', '* ' + 'IMPORTANT:')} ",
             level=logging.INFO,
             noiselevel=-1,
         )
@@ -48,9 +47,9 @@ def chk_updated_cfg_files(eroot, config_protect):
             " "
             + yellow("*")
             + " See the "
-            + colorize("INFORM", _("CONFIGURATION FILES"))
+            + colorize("INFORM", "CONFIGURATION FILES")
             + " and "
-            + colorize("INFORM", _("CONFIGURATION FILES UPDATE TOOLS"))
+            + colorize("INFORM", "CONFIGURATION FILES UPDATE TOOLS")
         )
         print(
             " "
@@ -58,5 +57,5 @@ def chk_updated_cfg_files(eroot, config_protect):
             + " sections of the "
             + bold("emerge")
             + " "
-            + _("man page to learn how to update config files.")
+            + "man page to learn how to update config files."
         )

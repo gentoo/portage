@@ -21,7 +21,6 @@ from portage.exception import (
     InvalidBinaryPackageFormat,
     InvalidData,
 )
-from portage.localization import _
 
 
 class dbapi:
@@ -374,7 +373,7 @@ class dbapi:
         if "/" + MERGING_IDENTIFIER in mypath:
             if os.path.exists(mypath):
                 writemsg(
-                    colorize("BAD", _("INCOMPLETE MERGE:")) + f" {mypath}\n",
+                    colorize("BAD", "INCOMPLETE MERGE:") + f" {mypath}\n",
                     noiselevel=-1,
                 )
         else:

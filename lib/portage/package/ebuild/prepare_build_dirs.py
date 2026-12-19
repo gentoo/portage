@@ -20,7 +20,6 @@ from portage.exception import (
     PermissionDenied,
     PortageException,
 )
-from portage.localization import _
 from portage.output import colorize
 from portage.util import (
     apply_recursive_permissions,
@@ -58,7 +57,7 @@ def prepare_build_dirs(myroot=None, settings=None, cleanup=False):
             elif errno.EPERM == oe.errno:
                 writemsg(f"{oe}\n", noiselevel=-1)
                 writemsg(
-                    _("Operation Not Permitted: rmtree('%s')\n") % clean_dir,
+                    f"Operation Not Permitted: rmtree('{clean_dir}')\n",
                     noiselevel=-1,
                 )
                 return 1
@@ -76,7 +75,7 @@ def prepare_build_dirs(myroot=None, settings=None, cleanup=False):
             elif errno.EPERM == oe.errno:
                 writemsg(f"{oe}\n", noiselevel=-1)
                 writemsg(
-                    _("Operation Not Permitted: makedirs('%s')\n") % dir_path,
+                    f"Operation Not Permitted: makedirs('{dir_path}')\n",
                     noiselevel=-1,
                 )
                 return False
@@ -114,13 +113,13 @@ def prepare_build_dirs(myroot=None, settings=None, cleanup=False):
             **ipc_kwargs,
         )
     except PermissionDenied as e:
-        writemsg(_("Permission Denied: %s\n") % str(e), noiselevel=-1)
+        writemsg(f"Permission Denied: {e!s}\n", noiselevel=-1)
         return 1
     except OperationNotPermitted as e:
-        writemsg(_("Operation Not Permitted: %s\n") % str(e), noiselevel=-1)
+        writemsg(f"Operation Not Permitted: {e!s}\n", noiselevel=-1)
         return 1
     except FileNotFound as e:
-        writemsg(_("File Not Found: '%s'\n") % str(e), noiselevel=-1)
+        writemsg(f"File Not Found: '{e!s}'\n", noiselevel=-1)
         return 1
 
     # Reset state for things like noauto and keepwork in FEATURES.
@@ -270,17 +269,14 @@ def _prepare_features_dirs(mysettings):
                         _adjust_perms_msg(
                             mysettings,
                             colorize("WARN", " * ")
-                            + _(
-                                "Adjusting permissions " "for FEATURES=userpriv: '%s'\n"
-                            )
+                            + ("Adjusting permissions " "for FEATURES=userpriv: '%s'\n")
                             % mydir,
                         )
                     elif modified:
                         _adjust_perms_msg(
                             mysettings,
-                            colorize("WARN", " * ")
-                            + _("Adjusting permissions " "for FEATURES=%s: '%s'\n")
-                            % (myfeature, mydir),
+                            colorize("WARN", " * ") + "Adjusting permissions "
+                            "for FEATURES=%s: '%s'\n" % (myfeature, mydir),
                         )
 
                     if modified or kwargs["always_recurse"] or droppriv_fix:
@@ -299,27 +295,23 @@ def _prepare_features_dirs(mysettings):
                             onerror=onerror,
                         ):
                             raise OperationNotPermitted(
-                                _(
-                                    "Failed to apply recursive permissions for the portage group."
-                                )
+                                "Failed to apply recursive permissions for the portage group."
                             )
 
             except DirectoryNotFound as e:
                 failure = True
-                writemsg(
-                    _("\n!!! Directory does not exist: '%s'\n") % (e,), noiselevel=-1
-                )
-                writemsg(_("!!! Disabled FEATURES='%s'\n") % myfeature, noiselevel=-1)
+                writemsg(f"\n!!! Directory does not exist: '{e}'\n", noiselevel=-1)
+                writemsg(f"!!! Disabled FEATURES='{myfeature}'\n", noiselevel=-1)
 
             except PortageException as e:
                 failure = True
                 writemsg(f"\n!!! {e!s}\n", noiselevel=-1)
                 writemsg(
-                    _("!!! Failed resetting perms on %s='%s'\n")
+                    "!!! Failed resetting perms on %s='%s'\n"
                     % (kwargs["basedir_var"], basedir),
                     noiselevel=-1,
                 )
-                writemsg(_("!!! Disabled FEATURES='%s'\n") % myfeature, noiselevel=-1)
+                writemsg(f"!!! Disabled FEATURES='{myfeature}'\n", noiselevel=-1)
 
             if failure:
                 mysettings.features.remove(myfeature)
@@ -341,14 +333,12 @@ def _prepare_workdir(mysettings):
         else:
             workdir_mode = parsed_mode
     except KeyError:
-        writemsg(
-            _("!!! PORTAGE_WORKDIR_MODE is unset, using %s.\n") % oct(workdir_mode)
-        )
+        writemsg(f"!!! PORTAGE_WORKDIR_MODE is unset, using {oct(workdir_mode)}.\n")
     except ValueError as e:
         if len(str(e)) > 0:
             writemsg(f"{e}\n")
         writemsg(
-            _("!!! Unable to parse PORTAGE_WORKDIR_MODE='%s', using %s.\n")
+            "!!! Unable to parse PORTAGE_WORKDIR_MODE='%s', using %s.\n"
             % (mysettings["PORTAGE_WORKDIR_MODE"], oct(workdir_mode))
         )
     mysettings["PORTAGE_WORKDIR_MODE"] = oct(workdir_mode).replace("o", "")
@@ -386,11 +376,11 @@ def _prepare_workdir(mysettings):
         except PortageException as e:
             writemsg(f"!!! {e!s}\n", noiselevel=-1)
             writemsg(
-                _("!!! Permission issues with PORTAGE_LOGDIR='%s'\n")
+                "!!! Permission issues with PORTAGE_LOGDIR='%s'\n"
                 % mysettings["PORTAGE_LOGDIR"],
                 noiselevel=-1,
             )
-            writemsg(_("!!! Disabling logging.\n"), noiselevel=-1)
+            writemsg("!!! Disabling logging.\n", noiselevel=-1)
             while "PORTAGE_LOGDIR" in mysettings:
                 del mysettings["PORTAGE_LOGDIR"]
 
@@ -438,7 +428,7 @@ def _prepare_workdir(mysettings):
                 logdir_subdir_ok = True
             else:
                 writemsg(
-                    f"!!! {_('Permission Denied')}: {log_subdir}\n",
+                    f"!!! Permission Denied: {log_subdir}\n",
                     noiselevel=-1,
                 )
 

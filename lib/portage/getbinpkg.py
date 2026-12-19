@@ -8,7 +8,6 @@ import sys
 import time
 
 import portage
-from portage.localization import _
 
 
 def file_get(
@@ -25,14 +24,14 @@ def file_get(
     if "DISTDIR" not in variables:
         if dest is None:
             raise portage.exception.MissingParameter(
-                _("fcmd_vars is missing required 'DISTDIR' key")
+                "fcmd_vars is missing required 'DISTDIR' key"
             )
         variables["DISTDIR"] = dest
 
     if "URI" not in variables:
         if baseurl is None:
             raise portage.exception.MissingParameter(
-                _("fcmd_vars is missing required 'URI' key")
+                "fcmd_vars is missing required 'URI' key"
             )
         variables["URI"] = baseurl
 
@@ -54,7 +53,7 @@ def file_get(
     sys.__stderr__.flush()
     retval = spawn(myfetch, env=os.environ.copy(), fd_pipes=fd_pipes)
     if retval != os.EX_OK:
-        sys.stderr.write(_("Fetcher exited with a failure condition.\n"))
+        sys.stderr.write("Fetcher exited with a failure condition.\n")
         return 0
     return 1
 
