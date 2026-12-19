@@ -300,11 +300,12 @@ def _gather_deps_closures(
 
 
 class _scheduler_graph_config:
-    def __init__(self, trees, pkg_cache, graph, mergelist):
+    def __init__(self, trees, pkg_cache, graph, mergelist, buildpkgonly_bdeps):
         self.trees = trees
         self.pkg_cache = pkg_cache
         self.graph = graph
         self.mergelist = mergelist
+        self.buildpkgonly_bdeps = buildpkgonly_bdeps
 
 
 class _frozen_depgraph_config:
@@ -641,7 +642,10 @@ class _dynamic_depgraph_config:
 
     _ENABLE_PRUNE_REBUILDS = True
 
-    def __init__(self, depgraph, myparams, allow_backtracking, backtrack_parameters):
+    def __init__(
+        self, depgraph, myopts, myparams, allow_backtracking, backtrack_parameters
+    ):
+        self.myopts = myopts
         self.myparams = myparams.copy()
         self._vdb_loaded = False
         self._allow_backtracking = allow_backtracking
@@ -739,6 +743,7 @@ class _dynamic_depgraph_config:
         self._skip_restart = False
         self._backtrack_infos = {}
 
+        self.buildpkgonly_bdeps = None
         self._buildpkgonly_deps_unsatisfied = False
         self._quickpkg_direct_deps_unsatisfied = False
         self._autounmask = self.myparams["autounmask"]
@@ -849,6 +854,63 @@ class _dynamic_depgraph_config:
             dbs.append((vardb, "installed", True, True, db_keys))
             self._filtered_trees[myroot]["dbs"] = dbs
 
+    def gather_buildpkgonly_bdeps(self, frozen_config: _frozen_depgraph_config):
+        """
+        Gather and store the build dependencies when --buildpkgonly=if-possible
+        so that we know which packages need to be installed and which can have a
+        binpkg built without being installed. With plain --buildpkgonly, this
+        dependency set is left empty because nothing should be installed.
+        """
+        buildpkgonly = self.myopts.get("--buildpkgonly", "n")
+
+        if buildpkgonly != "n":
+            self.buildpkgonly_bdeps = set()
+
+        if buildpkgonly != "if-possible":
+            return
+
+        # Ignore either runtime or buildtime deps.
+        def ignore_priority(ignore_runtime, priority):
+            if not isinstance(priority, DepPriority):
+                return True
+            if priority.runtime or priority.runtime_post:
+                return ignore_runtime
+            elif priority.buildtime:
+                return not ignore_runtime
+            else:
+                return True
+
+        for node in self.digraph:
+            if (
+                isinstance(node, Package)
+                and node.operation == ("nomerge" if node.onlydeps else "merge")
+                and node.type_name == "ebuild"
+            ):
+                if not (
+                    node.onlydeps or node.binpkg_wanted(frozen_config.buildpkg_exclude)
+                ):
+                    self.buildpkgonly_bdeps.add(node)
+                for child in self.digraph.child_nodes(
+                    node, ignore_priority=functools.partial(ignore_priority, True)
+                ):
+                    if isinstance(child, Package) and child.operation != "uninstall":
+                        self.buildpkgonly_bdeps.add(child)
+
+        def traverse_rdeps(node):
+            for child in self.digraph.child_nodes(
+                node, ignore_priority=functools.partial(ignore_priority, False)
+            ):
+                if (
+                    isinstance(child, Package)
+                    and child.operation != "uninstall"
+                    and child not in self.buildpkgonly_bdeps
+                ):
+                    self.buildpkgonly_bdeps.add(child)
+                    traverse_rdeps(child)
+
+        for node in self.buildpkgonly_bdeps.copy():
+            traverse_rdeps(node)
+
 
 class depgraph:
     # Represents the depth of a node that is unreachable from explicit
@@ -878,7 +940,7 @@ class depgraph:
             )
         self._frozen_config = frozen_config
         self._dynamic_config = _dynamic_depgraph_config(
-            self, myparams, allow_backtracking, backtrack_parameters
+            self, myopts, myparams, allow_backtracking, backtrack_parameters
         )
         self._rebuild = _rebuild_config(frozen_config, backtrack_parameters)
 
@@ -4528,6 +4590,7 @@ class depgraph:
         if not self._add_pkg_soname_deps(pkg, allow_unsatisfied=allow_unsatisfied):
             return False
 
+        deps = ()
         myroot = pkg.root
         metadata = pkg._metadata
         removal_action = "remove" in self._dynamic_config.myparams
@@ -4551,7 +4614,7 @@ class depgraph:
 
         if (
             not pkg.built
-            and "--buildpkgonly" in self._frozen_config.myopts
+            and self._frozen_config.myopts.get("--buildpkgonly") is True
             and "deep" not in self._dynamic_config.myparams
         ):
             edepend["RDEPEND"] = ""
@@ -4604,13 +4667,21 @@ class depgraph:
                     ignore_depend_deps = True
 
             if root_deps == True:
-                edepend["RDEPEND"] += (
-                    " "
-                    + edepend["IDEPEND"]
-                    + " "
-                    + edepend["DEPEND"]
-                    + " "
-                    + edepend["BDEPEND"]
+                deps += (
+                    (
+                        myroot,
+                        edepend["IDEPEND"]
+                        + " "
+                        + edepend["DEPEND"]
+                        + " "
+                        + edepend["BDEPEND"],
+                        self._priority(
+                            cross=self._cross(pkg.root),
+                            runtime=True,
+                            buildtime_root=True,
+                            optional=True,
+                        ),
+                    ),
                 )
 
         # If rebuild mode is not enabled, it's safe to discard ignored
@@ -4626,7 +4697,7 @@ class depgraph:
         # dep processing such that build-time deps are popped from
         # _dep_disjunctive_stack first, so that choices for build-time
         # deps influence choices for run-time deps (bug 639346).
-        deps = (
+        deps += (
             (
                 myroot,
                 edepend["RDEPEND"],
@@ -6091,7 +6162,7 @@ class depgraph:
 
         if (
             "--fetchonly" not in self._frozen_config.myopts
-            and "--buildpkgonly" in self._frozen_config.myopts
+            and self._frozen_config.myopts.get("--buildpkgonly") is True
         ):
             graph_copy = self._dynamic_config.digraph.copy()
             removed_nodes = set()
@@ -9621,7 +9692,7 @@ class depgraph:
                     # so apparently this one is unresolvable.
                     unresolved_blocks = True
 
-                if "--buildpkgonly" in self._frozen_config.myopts and not (
+                if self._frozen_config.myopts.get("--buildpkgonly") is True and not (
                     blocker.priority.buildtime and blocker.atom.blocker.overlap.forbid
                 ):
                     depends_on_order.clear()
@@ -9671,7 +9742,7 @@ class depgraph:
             return False
         acceptable = False
         for x in ("--buildpkgonly", "--fetchonly", "--fetch-all-uri", "--nodeps"):
-            if x in self._frozen_config.myopts:
+            if self._frozen_config.myopts.get(x) is True:
                 acceptable = True
                 break
         return acceptable
@@ -9726,10 +9797,12 @@ class depgraph:
 
         return retlist
 
-    def _implicit_libc_deps(self, mergelist, graph):
+    def _implicit_libc_deps(self, mergelist):
         """
-        Create implicit dependencies on libc, in order to ensure that libc
-        is installed as early as possible (see bug #303567).
+        Create implicit dependencies on libc, in order to ensure that libc is
+        installed as early as possible (see bug #303567). The libc runtime
+        dependencies are added to the list of packages to install created by
+        gather_buildpkgonly_bdeps() when --buildpkgonly=if-possible.
         """
         libc_pkgs = {}
         implicit_libc_roots = (self._frozen_config._running_root.root,)
@@ -9749,6 +9822,31 @@ class depgraph:
 
         earlier_libc_pkgs = set()
 
+        if self._frozen_config.myopts.get("--buildpkgonly") == "if-possible":
+            buildpkgonly_bdeps = self._dynamic_config.buildpkgonly_bdeps
+
+            # Ignore buildtime deps.
+            def ignore_priority(priority):
+                return not (
+                    isinstance(priority, DepPriority)
+                    and (priority.runtime or priority.runtime_post)
+                )
+
+            def traverse_rdeps(node):
+                for child in self._dynamic_config._scheduler_graph.child_nodes(
+                    node, ignore_priority=ignore_priority
+                ):
+                    if (
+                        isinstance(child, Package)
+                        and child.operation != "uninstall"
+                        and child not in buildpkgonly_bdeps
+                    ):
+                        buildpkgonly_bdeps.add(child)
+                        traverse_rdeps(child)
+
+        else:
+            buildpkgonly_bdeps = None
+
         for pkg in mergelist:
             if not isinstance(pkg, Package):
                 # a satisfied blocker
@@ -9760,9 +9858,39 @@ class depgraph:
                 else:
                     for libc_pkg in root_libc_pkgs:
                         if libc_pkg in earlier_libc_pkgs:
-                            graph.add(
+                            if buildpkgonly_bdeps is not None:
+                                buildpkgonly_bdeps.add(libc_pkg)
+                                traverse_rdeps(libc_pkg)
+                            self._dynamic_config._scheduler_graph.add(
                                 libc_pkg, pkg, priority=DepPriority(buildtime=True)
                             )
+
+    def _drop_noop_binpkg_entries(self):
+        """
+        Drop entries from the scheduler graph and the serialized task cache for
+        packages that won't be installed and don't need to be built or fetched
+        because a suitable binpkg is already locally available. Don't do this
+        with --fetchonly though because that always verifies downloads, even
+        when they're already present.
+        """
+        if "--fetchonly" in self._frozen_config.myopts:
+            return
+
+        graph = self._dynamic_config._scheduler_graph
+        removals = set()
+
+        for pkg in graph:
+            if self.will_buildpkgonly(pkg) and pkg.type_name == "binary":
+                bintree = self._frozen_config.trees[pkg.root]["bintree"]
+                if not bintree.download_required(pkg.cpv):
+                    removals.add(pkg)
+
+        graph.difference_update(removals)
+        self._dynamic_config._serialized_tasks_cache = tuple(
+            pkg
+            for pkg in self._dynamic_config._serialized_tasks_cache
+            if pkg not in removals
+        )
 
     def schedulerGraph(self):
         """
@@ -9781,7 +9909,6 @@ class depgraph:
 
         # NOTE: altlist initializes self._dynamic_config._scheduler_graph
         mergelist = self.altlist()
-        self._implicit_libc_deps(mergelist, self._dynamic_config._scheduler_graph)
 
         # Break DepPriority.satisfied attributes which reference
         # installed Package instances.
@@ -9810,7 +9937,11 @@ class depgraph:
 
         self.break_refs()
         sched_config = _scheduler_graph_config(
-            trees, pruned_pkg_cache, graph, mergelist
+            trees,
+            pruned_pkg_cache,
+            graph,
+            mergelist,
+            self._dynamic_config.buildpkgonly_bdeps,
         )
 
         return sched_config
@@ -9897,11 +10028,58 @@ class depgraph:
             mygraph.difference_update(removed_nodes)
             removed_nodes.clear()
 
+        # Plain --buildpkgonly simply discards all runtime and install time
+        # dependencies early unless --deep is given. --buildpkgonly=if-possible
+        # cannot do this so easily and so early because the runtime and install
+        # time dependencies of required build dependencies must not be
+        # discarded. This prunes just the immediate runtime dependencies of the
+        # requested packages and their children when nothing else requires them.
+        # This must be done before the "nomerge" pruning below, not after,
+        # otherwise too much may get pruned.
+        if (
+            self._dynamic_config.myopts.get("--buildpkgonly", "n") == "if-possible"
+            and "deep" not in self._dynamic_config.myparams
+        ):
+            while True:
+                if removed_nodes:
+                    nodes = [
+                        child
+                        for node in removed_nodes
+                        for child in mygraph.child_nodes(node)
+                    ]
+                    mygraph.difference_update(removed_nodes)
+                    removed_nodes.clear()
+                else:
+                    nodes = mygraph
+                for node in nodes:
+                    if (
+                        isinstance(node, Package)
+                        and node.operation == "merge"
+                        and node.type_name == "ebuild"
+                        and node not in self._dynamic_config._set_nodes
+                    ):
+                        data = mygraph.nodes.get(node)
+                        if not data:
+                            continue
+                        for parent, priorities in data[1].items():
+                            if not (
+                                parent in self._dynamic_config._set_nodes
+                                and all(
+                                    (p.runtime or p.runtime_post)
+                                    and not (p.buildtime or p.buildtime_root)
+                                    for p in priorities
+                                )
+                            ):
+                                break
+                        else:
+                            removed_nodes.add(node)
+                if not removed_nodes:
+                    break
+
         # Prune "nomerge" root nodes if nothing depends on them, since
         # otherwise they slow down merge order calculation. Don't remove
         # non-root nodes since they help optimize merge order in some cases
         # such as revdep-rebuild.
-
         while True:
             for node in mygraph.root_nodes():
                 if not isinstance(node, Package) or node.installed or node.onlydeps:
@@ -9911,6 +10089,7 @@ class depgraph:
             if not removed_nodes:
                 break
             removed_nodes.clear()
+
         self._merge_order_bias(mygraph)
         myblocker_uninstalls = self._dynamic_config._blocker_uninstalls.copy()
         retlist = []
@@ -10807,7 +10986,10 @@ class depgraph:
         retlist = tuple(retlist)
 
         buildtime_blockers = []
-        if unsolvable_blockers and "--buildpkgonly" in self._frozen_config.myopts:
+        if (
+            unsolvable_blockers
+            and self._frozen_config.myopts.get("--buildpkgonly") is True
+        ):
             for blocker in unsolvable_blockers:
                 if blocker.priority.buildtime and blocker.atom.blocker.overlap.forbid:
                     buildtime_blockers.append(blocker)
@@ -12450,7 +12632,7 @@ class depgraph:
             "--onlydeps",
             "--pretend",
         ):
-            if x in self._frozen_config.myopts:
+            if self._frozen_config.myopts.get(x) is True:
                 return []
         root_config = self._frozen_config.roots[self._frozen_config.target_root]
 
@@ -12959,6 +13141,13 @@ class depgraph:
             msg.append("")
         writemsg("".join(f"{line}\n" for line in msg), noiselevel=-1)
 
+    def will_buildpkgonly(self, pkg: Package):
+        if isinstance(pkg, Package) and pkg.operation == "merge":
+            deps = self._dynamic_config.buildpkgonly_bdeps
+            return deps is not None and pkg not in deps
+        else:
+            return False
+
 
 class _dep_check_composite_db(dbapi):
     """
@@ -13265,7 +13454,7 @@ def _start_resolution_display(spinner, myopts):
         action = ""
         if "--fetchonly" in myopts or "--fetch-all-uri" in myopts:
             action = "fetched"
-        elif "--buildpkgonly" in myopts:
+        elif myopts.get("--buildpkgonly", "n") != "n":
             action = "built"
         else:
             action = "merged"
@@ -13515,6 +13704,12 @@ def _backtrack_depgraph(
     if restart_causes and not success and not mydepgraph.need_config_change():
         mydepgraph.set_backtrack_restart_causes(backtracked, restart_causes)
 
+    mydepgraph._dynamic_config.gather_buildpkgonly_bdeps(frozen_config)
+
+    if success:
+        mydepgraph._implicit_libc_deps(mydepgraph.altlist())
+        mydepgraph._drop_noop_binpkg_entries()
+
     return (success, mydepgraph, favorites, backtracked, max_retries)
 
 
@@ -13660,6 +13855,13 @@ def _resume_depgraph(
             continue
         else:
             break
+
+    mydepgraph._dynamic_config.gather_buildpkgonly_bdeps(frozen_config)
+
+    if success:
+        mydepgraph._implicit_libc_deps(mydepgraph.altlist())
+        mydepgraph._drop_noop_binpkg_entries()
+
     return (success, mydepgraph, dropped_tasks)
 
 
