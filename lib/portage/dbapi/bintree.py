@@ -523,6 +523,7 @@ class binarytree:
         self._binrepos_conf = None
         self._remote_has_index = False
         self._remotepkgs = None  # remote metadata indexed by cpv
+        self._shadowed_pkgindex_uris = {}  # Packages URIs for cached binpkgs
         self._local_pkgindex = None  # (stat key, metadata by instance key)
         # Files BinpkgVerifier has verified, by (st_dev, st_ino).
         self._verified_pkgs = {}
@@ -910,6 +911,7 @@ class binarytree:
         # prior to performing package moves since it only wants to
         # operate on local packages (getbinpkgs=0).
         self._remotepkgs = None
+        self._shadowed_pkgindex_uris = {}
 
         self._populating = True
         try:
@@ -1847,9 +1849,13 @@ class binarytree:
                 if in_getbinpkg_exclude or not in_getbinpkg_include:
                     continue
 
-                # Local package instances override remote instances
-                # with the same instance_key.
+                instance_key = self.dbapi._instance_key(cpv)
+
+                # Local package instances override remote instances with the
+                # same instance_key. We still need to record the Packages URI so
+                # that a mismatching (missing) URI doesn't trigger rebuilds.
                 if self.dbapi.cpv_exists(cpv):
+                    self._shadowed_pkgindex_uris[instance_key] = pkgindex_uri
                     continue
 
                 if gpkg_only:
@@ -1892,7 +1898,7 @@ class binarytree:
                     d.pop("RESUMECOMMAND", None)
                 else:
                     d["RESUMECOMMAND"] = repo.resumecommand
-                self._remotepkgs[self.dbapi._instance_key(cpv)] = d
+                self._remotepkgs[instance_key] = d
                 self.dbapi.cpv_inject(cpv)
 
             self._remote_has_index = True
@@ -2776,9 +2782,12 @@ class binarytree:
         """Returns the URI to the Packages file for a given package."""
         uri = None
         if self._remotepkgs is not None:
-            metadata = self._remotepkgs.get(self.dbapi._instance_key(cpv))
+            instance_key = self.dbapi._instance_key(cpv)
+            metadata = self._remotepkgs.get(instance_key)
             if metadata is not None:
                 uri = metadata["PKGINDEX_URI"]
+            else:
+                uri = self._shadowed_pkgindex_uris.get(instance_key)
         return uri
 
     def gettbz2(self, pkgname):
