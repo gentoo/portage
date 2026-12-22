@@ -34,6 +34,17 @@ class BuildPkgTestCase(TestCase):
                 "DEPEND": "dev-libs/BP",
             },
             "dev-libs/BP-0": {},
+            "app-misc/E-0": {
+                "RDEPEND": "=dev-libs/SS-1",
+            },
+            "dev-libs/SS-1": {
+                "EAPI": "5",
+                "SLOT": "0/1",
+            },
+            "dev-libs/SS-2": {
+                "EAPI": "5",
+                "SLOT": "0/2",
+            },
         }
 
         binpkgs = {
@@ -164,6 +175,43 @@ class BuildPkgTestCase(TestCase):
                     "--usepkg": True,
                 },
                 mergelist=["[binary]dev-libs/BP-0-1"],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/SS:0/1", "dev-libs/SS:0/2"],
+                success=True,
+                options={
+                    "--buildpkgonly": "if-possible",
+                },
+                mergelist=[
+                    "dev-libs/SS-1{buildpkgonly}",
+                    "dev-libs/SS-2{buildpkgonly}",
+                ],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/SS:0/1", "dev-libs/SS:0/2"],
+                success=False,
+                options={
+                    "--buildpkgonly": "if-possible",
+                    "--buildpkg-exclude": ["=dev-libs/SS-2"],
+                },
+                mergelist=[
+                    "dev-libs/SS-1{buildpkgonly}",
+                    "dev-libs/SS-2",
+                ],
+                slot_collision_solutions=[],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/SS:0/1", "dev-libs/SS:0/2", "app-misc/E"],
+                success=False,
+                options={
+                    "--buildpkgonly": "if-possible",
+                },
+                mergelist=[
+                    "dev-libs/SS-1{buildpkgonly}",
+                    "dev-libs/SS-2{buildpkgonly}",
+                    "app-misc/E-0{buildpkgonly}",
+                ],
+                slot_collision_solutions=[],
             ),
         )
 
@@ -343,6 +391,43 @@ class BuildPkgTestCase(TestCase):
                 mergelist=[
                     "[binary]dev-libs/BP-0-1",
                 ],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/SS:0/1", "dev-libs/SS:0/2"],
+                success=True,
+                options={
+                    "--buildpkgonly": "if-possible",
+                },
+                mergelist=[
+                    "dev-libs/SS-1{targetroot}{buildpkgonly}",
+                    "dev-libs/SS-2{targetroot}{buildpkgonly}",
+                ],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/SS:0/1", "dev-libs/SS:0/2"],
+                success=False,
+                options={
+                    "--buildpkgonly": "if-possible",
+                    "--buildpkg-exclude": ["=dev-libs/SS-2"],
+                },
+                mergelist=[
+                    "dev-libs/SS-1{targetroot}{buildpkgonly}",
+                    "dev-libs/SS-2{targetroot}",
+                ],
+                slot_collision_solutions=[],
+            ),
+            ResolverPlaygroundTestCase(
+                ["dev-libs/SS:0/1", "dev-libs/SS:0/2", "app-misc/E"],
+                success=False,
+                options={
+                    "--buildpkgonly": "if-possible",
+                },
+                mergelist=[
+                    "dev-libs/SS-1{targetroot}{buildpkgonly}",
+                    "dev-libs/SS-2{targetroot}{buildpkgonly}",
+                    "app-misc/E-0{targetroot}{buildpkgonly}",
+                ],
+                slot_collision_solutions=[],
             ),
         )
 

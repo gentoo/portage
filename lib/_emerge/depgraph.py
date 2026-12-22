@@ -1894,6 +1894,33 @@ class depgraph:
 
         writemsg("".join(msg), noiselevel=-1)
 
+    def _binpkg_wanted_without_parents(self, pkg, parent_atoms=None):
+        if parent_atoms is None:
+            parent_atoms = self._dynamic_config._parent_atoms.get(pkg)
+
+        return not any(
+            isinstance(parent, Package)
+            and parent.operation == ("nomerge" if parent.onlydeps else "merge")
+            for parent, atom in parent_atoms
+        ) and pkg.binpkg_wanted(self._frozen_config.buildpkg_exclude)
+
+    def get_applicable_slot_conflicts(self):
+        """
+        Return the recorded slot conflicts, except for those solely involving
+        new binpkgs without parents when --buildpkgonly=if-possible. In that
+        case, the packages will not be installed, making the conflict harmless.
+        """
+        conflicts = self._dynamic_config._package_tracker.slot_conflicts
+
+        if self._frozen_config.myopts.get("--buildpkgonly") == "if-possible":
+            return (
+                c
+                for c in conflicts()
+                if not all(self._binpkg_wanted_without_parents(pkg) for pkg in c.pkgs)
+            )
+
+        return conflicts()
+
     def _show_slot_collision_notice(self):
         """Show an informational message advising the user to mask one of the
         the packages. In some cases it may be possible to resolve this
@@ -1902,7 +1929,7 @@ class depgraph:
         cases.
         """
 
-        if not any(self._dynamic_config._package_tracker.slot_conflicts()):
+        if not any(self.get_applicable_slot_conflicts()):
             return
 
         self._show_merge_list()
@@ -1970,7 +1997,7 @@ class depgraph:
         # as the logic there needs special slot conflict behavior which isn't
         # provided by this function.
         conflicts = []
-        for conflict in self._dynamic_config._package_tracker.slot_conflicts():
+        for conflict in self.get_applicable_slot_conflicts():
             slot_key = conflict.root, conflict.atom
             if slot_key not in self._dynamic_config._slot_operator_replace_installed:
                 conflicts.append(conflict)
@@ -2368,7 +2395,13 @@ class depgraph:
                     all_match = False
                     conflict_atoms.setdefault(parent_atom, set()).add(pkg)
 
-            if not all_match:
+            if not (
+                all_match
+                or (
+                    self._frozen_config.myopts.get("--buildpkgonly") == "if-possible"
+                    and self._binpkg_wanted_without_parents(pkg, parent_atoms)
+                )
+            ):
                 conflict_pkgs.append(pkg)
 
         if (
@@ -6129,7 +6162,7 @@ class depgraph:
         except self._unknown_internal_error:
             return False, myfavorites
 
-        have_slot_conflict = any(self._dynamic_config._package_tracker.slot_conflicts())
+        have_slot_conflict = any(self.get_applicable_slot_conflicts())
         if (have_slot_conflict and not self._accept_blocker_conflicts()) or (
             self._dynamic_config._allow_backtracking
             and "slot conflict" in self._dynamic_config._backtrack_infos
@@ -11007,7 +11040,7 @@ class depgraph:
             # conflicts (or by blind luck).
             raise self._unknown_internal_error()
 
-        have_slot_conflict = any(self._dynamic_config._package_tracker.slot_conflicts())
+        have_slot_conflict = any(self.get_applicable_slot_conflicts())
         if have_slot_conflict and not self._accept_blocker_conflicts():
             self._dynamic_config._serialized_tasks_cache = retlist
             self._dynamic_config._scheduler_graph = scheduler_graph
@@ -11808,7 +11841,7 @@ class depgraph:
                 self._dynamic_config._blocker_parents.parent_nodes(blocker),
             ):
                 is_slot_conflict_pkg = False
-                for conflict in self._dynamic_config._package_tracker.slot_conflicts():
+                for conflict in self.get_applicable_slot_conflicts():
                     if conflict.root == pkg.root and conflict.atom == pkg.slot_atom:
                         is_slot_conflict_pkg = True
                         break
@@ -12415,7 +12448,7 @@ class depgraph:
             self._show_circular_deps(self._dynamic_config._circular_deps_for_display)
 
         unresolved_conflicts = False
-        have_slot_conflict = any(self._dynamic_config._package_tracker.slot_conflicts())
+        have_slot_conflict = any(self.get_applicable_slot_conflicts())
         if have_slot_conflict:
             unresolved_conflicts = True
             self._show_slot_collision_notice()
@@ -13028,7 +13061,7 @@ class depgraph:
         if (
             self._dynamic_config._slot_conflict_handler is None
             and not self._accept_blocker_conflicts()
-            and any(self._dynamic_config._package_tracker.slot_conflicts())
+            and any(self.get_applicable_slot_conflicts())
         ):
             self._dynamic_config._slot_conflict_handler = slot_conflict_handler(self)
             if self._dynamic_config._slot_conflict_handler.changes:
