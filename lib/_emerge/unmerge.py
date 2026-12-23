@@ -756,16 +756,15 @@ def _unmerge_parallel(
         max_load=myopts.get("--load-average"),
         event_loop=global_event_loop(),
     )
-    with vardb._fs_lock_group():
-        if _may_need_linkmap(vardb, cpvs):
-            # The subprocesses inherit the map and update it in place,
-            # instead of each one building it again.
-            try:
-                vardb._linkmap.rebuild()
-            except CommandNotFound:
-                pass
-        unmerge_scheduler.start()
-        retval = unmerge_scheduler.wait()
+    if _may_need_linkmap(vardb, cpvs):
+        # The subprocesses inherit the map and update it in place,
+        # instead of each one building it again.
+        try:
+            vardb._linkmap.rebuild()
+        except CommandNotFound:
+            pass
+    unmerge_scheduler.start()
+    retval = unmerge_scheduler.wait()
     if retval == os.EX_OK:
         return
 

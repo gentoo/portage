@@ -7,10 +7,10 @@ import stat
 import subprocess
 
 import portage
-from portage.const import PORTAGE_PYM_PATH
+from portage.const import CONFIG_MEMORY_FILE, PORTAGE_PYM_PATH
 from portage.tests import TestCase
 from portage.tests.resolver.ResolverPlayground import ResolverPlayground
-from portage.util import ensure_dirs
+from portage.util import ensure_dirs, grabdict, writedict
 
 ECLASS = (
     "EXPORT_FUNCTIONS src_install pkg_prerm pkg_postrm",
@@ -78,6 +78,15 @@ class DepcleanParallelTestCase(TestCase):
             "dev-libs/M-1": ebuild(
                 install="insinto /usr/share/link; newins - m < /dev/null"
             ),
+            # The timeout keeps a deadlock from hanging the test.
+            "dev-libs/U-1": {
+                "EAPI": "8",
+                "MISC_CONTENT": 'S="${WORKDIR}"\n'
+                "pkg_postrm() {\n"
+                "    timeout 30 env-update --no-ldconfig\n"
+                '    echo "env-update $?" >> "${EROOT}/order.log" || die\n'
+                "}",
+            },
             "dev-libs/W-1": {"EAPI": "8", "MISC_CONTENT": 'S="${WORKDIR}"'},
         }
         self.playground = ResolverPlayground(
@@ -149,12 +158,19 @@ class DepcleanParallelTestCase(TestCase):
         self.emerge("--oneshot", "dev-libs/A", "dev-libs/D", "dev-libs/E")
         # depclean refuses to run with an empty @world.
         self.emerge("dev-libs/W")
+        conf_mem_file = os.path.join(self.eroot, CONFIG_MEMORY_FILE)
+        conf_mem = {
+            os.path.join(self.eroot, "usr", "share", f"{pn}-1", "file"): ["0"]
+            for pn in "ABCDE"
+        }
+        writedict({**conf_mem, "/etc/foo": ["0"]}, conf_mem_file)
         output = self.emerge("--depclean", "--jobs=4")
 
         self.assertEqual(self.installed(), ["dev-libs/W-1"], output)
         for pn in "ABCDE":
             path = os.path.join(self.eroot, "usr", "share", f"{pn}-1")
             self.assertFalse(os.path.exists(path), path)
+        self.assertEqual(grabdict(conf_mem_file), {"/etc/foo": ["0"]}, output)
 
         self.assertEqual(
             self.order_log(),
@@ -217,3 +233,12 @@ class DepcleanParallelTestCase(TestCase):
         link = os.path.join(self.eroot, "usr", "share", "link")
         self.assertFalse(os.path.lexists(link), output)
         self.assertEqual(self.order_log(), {"L gone", "M gone"}, output)
+
+    def test_depclean_parallel_env_update(self):
+        # env-update must not wait for emerge (bug 989207).
+        self.emerge("--oneshot", "dev-libs/C", "dev-libs/U")
+        self.emerge("dev-libs/W")
+        output = self.emerge("--depclean", "--jobs=4")
+
+        self.assertEqual(self.installed(), ["dev-libs/W-1"], output)
+        self.assertIn("env-update 0", self.order_log(), output)
