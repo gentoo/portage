@@ -1,0 +1,2 @@
+emerge: Unmerging in parallel with --jobs no longer deadlocks when an ebuild
+phase runs env-update, e.g. through binutils-config or gcc-config.
