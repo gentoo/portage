@@ -53,18 +53,18 @@ __resolve_owner() {
 				return
 			fi
 		fi
-		gid=:${gid}
 	elif [[ ${owner} == *: ]]; then
-		# `chown uid:` is invalid with numeric-uid-gid, use the primary group defined above
+		# A trailing colon denotes the user's primary group. Supply its
+		# ID explicitly, as chown(1) cannot infer it from a numeric UID.
 		if __is_numeric_id "${pw_gid}"; then
-			gid=:${pw_gid}
+			gid=${pw_gid}
 		else
 			__helpers_die "fowners: invalid primary group for ${user} in ${pwdb_path}/passwd: ${owner}"
 			return
 		fi
 	fi
 
-	REPLY=${uid}${gid}
+	REPLY=${uid}${gid+:}${gid}
 }
 
 args=()
