@@ -526,6 +526,32 @@ class vardbapi(dbapi):
             self._fs_lock_obj = None
         self._fs_lock_count -= 1
 
+    def _update_conf_mem(self, changed, removed):
+        """
+        Apply changes to the config memory file, keeping entries that
+        concurrent processes have written since the caller read it.
+
+        Reading or replacing the file would release an _fs_lock, which locks
+        the file itself, so this uses a separate lock file.
+
+        @param changed: entries to add or replace
+        @type changed: dict
+        @param removed: keys of entries to remove
+        @type removed: iterable
+        """
+        from portage.locks import lockfile, unlockfile
+        from portage.util import grabdict, writedict
+
+        lock = lockfile(self._conf_mem_file, wantnewlockfile=True)
+        try:
+            conf_mem = grabdict(self._conf_mem_file)
+            for filename in removed:
+                conf_mem.pop(filename, None)
+            conf_mem.update(changed)
+            writedict(conf_mem, self._conf_mem_file)
+        finally:
+            unlockfile(lock)
+
     def _slot_lock(self, slot_atom):
         """
         Acquire a slot lock (reentrant).
@@ -2793,10 +2819,8 @@ class dblink:
         @type others_in_slot: list
         @rtype: None
         """
-        from portage.locks import lockfile, unlockfile
-
         from portage.checksum import _perform_md5_merge as perform_md5
-        from portage.util import grabdict, normalize_path, writedict
+        from portage.util import grabdict, normalize_path
         from portage.versions import catsplit, cpv_getkey
 
         perf_md5 = perform_md5
@@ -3181,19 +3205,8 @@ class dblink:
             lines.append("")
             self._elog("elog", "postrm", lines)
 
-        # Remove stale entries from config memory. Read it again, since a
-        # concurrent unmerge may have written it. Reading it would release an
-        # _fs_lock, which locks the same file, so use a separate lock file.
         if stale_confmem:
-            conf_mem_file = self.vartree.dbapi._conf_mem_file
-            conf_mem_lock = lockfile(conf_mem_file, wantnewlockfile=True)
-            try:
-                cfgfiledict = grabdict(conf_mem_file)
-                for filename in stale_confmem:
-                    cfgfiledict.pop(filename, None)
-                writedict(cfgfiledict, conf_mem_file)
-            finally:
-                unlockfile(conf_mem_lock)
+            self.vartree.dbapi._update_conf_mem({}, stale_confmem)
 
         # remove self from vartree database so that our own virtual gets zapped if we're the last node
         self.vartree.zap(self.mycpv)
@@ -5320,7 +5333,7 @@ class dblink:
         return backup_p
 
     def _merge_contents(self, srcroot, destroot, cfgfiledict):
-        from portage.util import atomic_ofstream, writedict
+        from portage.util import atomic_ofstream
 
         cfgfiledict_orig = cfgfiledict.copy()
 
@@ -5396,12 +5409,12 @@ class dblink:
 
         # write out our collection of md5sums
         if cfgfiledict != cfgfiledict_orig:
-            cfgfiledict.pop("IGNORE", None)
-            try:
-                writedict(cfgfiledict, self.vartree.dbapi._conf_mem_file)
-            except InvalidLocation:
-                self.settings._init_dirs()
-                writedict(cfgfiledict, self.vartree.dbapi._conf_mem_file)
+            # Others may have written the file since cfgfiledict was read.
+            changed = {
+                k: v for k, v in cfgfiledict.items() if cfgfiledict_orig.get(k) != v
+            }
+            removed = cfgfiledict_orig.keys() - cfgfiledict.keys()
+            self.vartree.dbapi._update_conf_mem(changed, removed)
 
         return os.EX_OK
 
