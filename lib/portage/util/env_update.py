@@ -75,8 +75,8 @@ def env_update(
                     env = settings
                 vardbapi = vartree(settings=settings).dbapi
 
-    # Lock the config memory file to prevent symlink creation
-    # in merge_contents from overlapping with env-update.
+    # Exclude other _fs_lock holders. A merge usually loses the lock when it
+    # reads the config memory file, so this does not exclude _merge_contents.
     vardbapi._fs_lock()
     try:
         return _env_update(
