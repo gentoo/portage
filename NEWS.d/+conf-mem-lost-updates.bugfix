@@ -1,0 +1,2 @@
+vartree: Merging packages in parallel no longer loses track of config file
+updates that were already merged, which caused them to be offered again.
