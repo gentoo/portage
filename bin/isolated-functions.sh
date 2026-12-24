@@ -827,4 +827,24 @@ if ___eapi_has_eindent; then
 	}
 fi
 
+# Determines whether user and group names must be resolved against a root other
+# than that of the host. If so, assigns to REPLY the path of the directory
+# containing the passwd and group files of that root. Otherwise, returns false.
+__get_pwdb_path() {
+	local eroot root
+
+	if ___eapi_has_SYSROOT && [[ ${EBUILD_PHASE} == install ]]; then
+		root=${SYSROOT}
+		eroot=${ESYSROOT}
+	elif ___eapi_has_prefix_vars; then
+		root=${ROOT%/}
+		eroot=${EROOT%/}
+	else
+		root=${ROOT%/}
+		eroot=${root}
+	fi
+
+	[[ ${root} ]] && REPLY=${eroot}/etc
+}
+
 true

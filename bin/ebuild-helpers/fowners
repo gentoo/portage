@@ -6,24 +6,17 @@ source "${PORTAGE_BIN_PATH:?}"/isolated-functions.sh || exit
 
 if ! ___eapi_has_prefix_vars; then
 	ED=${D}
-	EROOT=${ROOT}
 fi
 
-if ___eapi_has_SYSROOT && [[ ${EBUILD_PHASE} == install ]]; then
-	PWDB_ROOT=${SYSROOT}
-	PWDB_EROOT=${ESYSROOT}
-else
-	PWDB_ROOT=${ROOT%/}
-	PWDB_EROOT=${EROOT%/}
-fi
+pwdb_path=${| __get_pwdb_path; }
 
-# Assigns REPLY the numeric form of the owner given by the first parameter,
-# resolving any names against the passwd and group files of the custom root.
+# Assigns to REPLY the numeric form of the owner given by the first parameter,
+# resolving any names against the passwd and group files in the directory given
+# by the second. Upon failure, prints a diagnostic message to standard error and
+# returns false.
 __resolve_owner() {
-	local owner=$1
-	local pwdb_path pw_gid group name user gid uid
-
-	pwdb_path=${PWDB_EROOT}/etc
+	local owner=$1 pwdb_path=$2
+	local pw_gid group name user gid uid
 
 	IFS=':' read -r user group <<< "${owner}"
 
@@ -35,8 +28,8 @@ __resolve_owner() {
 				[[ ${name} == "${user}" ]] && break
 			done < "${pwdb_path}"/passwd
 			if ! __is_numeric_id "${uid}"; then
-				__helpers_die "fowners: invalid user in ${pwdb_path}/passwd: ${owner}"
-				return
+				printf '%s\n' "invalid user in ${pwdb_path}/passwd: ${owner}" >&2
+				return 1
 			fi
 		fi
 	fi
@@ -49,8 +42,8 @@ __resolve_owner() {
 				[[ ${name} == "${group}" ]] && break
 			done < "${pwdb_path}"/group
 			if ! __is_numeric_id "${gid}"; then
-				__helpers_die "fowners: invalid group in ${pwdb_path}/group: ${owner}"
-				return
+				printf '%s\n' "invalid group in ${pwdb_path}/group: ${owner}" >&2
+				return 1
 			fi
 		fi
 	elif [[ ${owner} == *: ]]; then
@@ -59,8 +52,8 @@ __resolve_owner() {
 		if __is_numeric_id "${pw_gid}"; then
 			gid=${pw_gid}
 		else
-			__helpers_die "fowners: invalid primary group for ${user} in ${pwdb_path}/passwd: ${owner}"
-			return
+			printf '%s\n' "invalid primary group for ${user} in ${pwdb_path}/passwd: ${owner}" >&2
+			return 1
 		fi
 	fi
 
@@ -75,7 +68,7 @@ for arg; do
 	elif [[ ! ${got_owner} ]]; then
 		# the first non-option is the owner and must not be prefixed
 		got_owner=1
-		if [[ -n ${PWDB_ROOT} ]]; then
+		if [[ ${pwdb_path} ]]; then
 			# Discard leading zeroes so that __resolve_owner() does
 			# not mistake decimal IDs accepted by chown(1) for
 			# names.
@@ -85,7 +78,10 @@ for arg; do
 			if [[ ${arg} =~ ^([^:]*:)0+([0-9]+)$ ]]; then
 				arg=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
 			fi
-			owner=${| __resolve_owner "${arg}"; } || exit
+			if ! owner=${| __resolve_owner "${arg}" "${pwdb_path}"; }; then
+				__helpers_die "${0##*/}: failed to resolve the owner"
+				exit 1
+			fi
 			args+=( "${owner}" )
 		else
 			args+=( "${arg}" )
