@@ -395,6 +395,15 @@ __is_uint() {
 	[[ $1 == @(0|[1-9]*([0-9])) ]]
 }
 
+# Determines whether the first parameter is an unsigned decimal integer without
+# leading zeroes, within the range of valid user and group IDs. The value of
+# (uid_t) -1 is reserved.
+__is_numeric_id() {
+	local BASH_REMATCH
+
+	[[ $1 =~ ^(0|[1-9][0-9]{0,9})$ ]] && (( BASH_REMATCH < 4294967295 ))
+}
+
 # Attempts to determine the width of the terminal presumed to be attached to
 # standard error. The value of the COLUMNS variable shall be considered first,
 # followed by the number of columns reported by the stty(1) utility. The first
