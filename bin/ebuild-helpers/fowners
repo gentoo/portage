@@ -10,56 +10,6 @@ fi
 
 pwdb_path=${| __get_pwdb_path; }
 
-# Assigns to REPLY the numeric form of the owner given by the first parameter,
-# resolving any names against the passwd and group files in the directory given
-# by the second. Upon failure, prints a diagnostic message to standard error and
-# returns false.
-__resolve_owner() {
-	local owner=$1 pwdb_path=$2
-	local pw_gid group name user gid uid
-
-	IFS=':' read -r user group <<< "${owner}"
-
-	if [[ ${user} ]]; then
-		if __is_numeric_id "${user}"; then
-			uid=${user}
-		else
-			while IFS=: read -r name _ uid pw_gid _ || [[ ${name} ]]; do
-				[[ ${name} == "${user}" ]] && break
-			done < "${pwdb_path}"/passwd
-			if ! __is_numeric_id "${uid}"; then
-				printf '%s\n' "invalid user in ${pwdb_path}/passwd: ${owner}" >&2
-				return 1
-			fi
-		fi
-	fi
-
-	if [[ ${group} ]]; then
-		if __is_numeric_id "${group}"; then
-			gid=${group}
-		else
-			while IFS=: read -r name _ gid _ || [[ ${name} ]]; do
-				[[ ${name} == "${group}" ]] && break
-			done < "${pwdb_path}"/group
-			if ! __is_numeric_id "${gid}"; then
-				printf '%s\n' "invalid group in ${pwdb_path}/group: ${owner}" >&2
-				return 1
-			fi
-		fi
-	elif [[ ${owner} == *: ]]; then
-		# A trailing colon denotes the user's primary group. Supply its
-		# ID explicitly, as chown(1) cannot infer it from a numeric UID.
-		if __is_numeric_id "${pw_gid}"; then
-			gid=${pw_gid}
-		else
-			printf '%s\n' "invalid primary group for ${user} in ${pwdb_path}/passwd: ${owner}" >&2
-			return 1
-		fi
-	fi
-
-	REPLY=${uid}${gid+:}${gid}
-}
-
 args=()
 got_owner=
 for arg; do
