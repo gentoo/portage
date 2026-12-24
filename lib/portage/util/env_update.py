@@ -135,6 +135,9 @@ def _env_update(makelinks, target_root, prev_mtimes, contents, env, writemsg_lev
         "PYTHONPATH",
         "ROOTPATH",
     }
+    # Empty components in INFOPATH and MANPATH are valid and denote
+    # a default search path
+    colon_keep_empty = {"INFOPATH", "MANPATH"}
 
     config_list = []
 
@@ -178,7 +181,7 @@ def _env_update(makelinks, target_root, prev_mtimes, contents, env, writemsg_lev
         for myconfig in config_list:
             if var in myconfig:
                 for item in myconfig[var].split(":"):
-                    if item and item not in mylist:
+                    if (item or var in colon_keep_empty) and item not in mylist:
                         mylist.append(item)
                 del myconfig[var]  # prepare for env.update(myconfig)
         if mylist:
