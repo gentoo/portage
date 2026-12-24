@@ -123,36 +123,79 @@ docinto() {
 	fi
 }
 
-
 # Assigns to REPLY a space-separated argument list for install(1). Rejects -s,
-# --strip and options lacking a required option-argument.
+# --strip and options lacking a required option-argument. Where a custom root
+# is in effect, replaces user and group names with their numeric IDs, as
+# determined from the passwd and group files of that root.
 #
 # No attempt is made to accommodate abbreviated long options or to unpick
-# clusters of short options, such as -ps.
+# clusters of short options, such as -poroot or -ps.
 __join_install_opts() {
-	local IFS n
+	local pwdb_path optarg owner name IFS n
+	local -a opts
 
-	REPLY=$*
+	pwdb_path=${| __get_pwdb_path; }
 
 	while (( $# )); do
+		name=
 		n=1
 		case $1 in
 			-s|--strip)
 				die "${FUNCNAME[1]}: the $1 option is not permitted"
 				;;
 			--)
+				opts+=( "$@" )
 				break
 				;;
 			# The option-argument may itself resemble an option.
-			-g|-m|-o|-S|-t|--group|--mode|--owner|--suffix|--target-directory|--strip-program)
+			-m|-S|-t|--mode|--suffix|--target-directory|--strip-program)
 				n=2
+				;;
+			-o|-g|--owner|--group)
+				name=$1
+				optarg=$2
+				n=2
+				;;
+			-[og]?*)
+				name=${1:0:2}
+				optarg=${1:2}
+				;;
+			--owner=*|--group=*)
+				name=${1%%=*}
+				optarg=${1#*=}
+				;;
 		esac
 
 		if (( $# < n )); then
 			die "${FUNCNAME[1]}: the $1 option requires an option-argument"
 		fi
+
+		if [[ ! ${name} || ! ${pwdb_path} ]]; then
+			opts+=( "${@:1:n}" )
+			shift "${n}"
+			continue
+		fi
+
+		if [[ ! ${optarg} || ${optarg} == *:* ]]; then
+			die "${FUNCNAME[1]}: invalid option-argument for ${name}: ${optarg@Q}"
+		fi
+
+		# Like chown(1), __resolve_owner() interprets a lone name or ID
+		# as that of a user unless preceded by a colon.
+		owner=${optarg}
+		if [[ ${name} == @(-g|--group) ]]; then
+			owner=:${optarg}
+		fi
+
+		if ! owner=${| __resolve_owner "${owner}" "${pwdb_path}"; }; then
+			die "${FUNCNAME[1]}: failed to resolve the option-argument of ${name}"
+		fi
+
+		opts+=( "${name}" "${owner#:}" )
 		shift "${n}"
 	done
+
+	REPLY=${opts[*]}
 }
 
 insopts() {

@@ -1,0 +1,7 @@
+phase-helpers.sh: Where a custom root is in effect, the insopts(), diropts(),
+exeopts() and libopts() functions now resolve user and group names against the
+passwd and group files of that root, just as fowners does. Previously, the
+names were resolved against the host's user and group databases.
+
+If either file is absent from the custom root, "insopts -o root -g root" will
+fail. To specify UID and GID 0, use "insopts -o 0 -g 0".
