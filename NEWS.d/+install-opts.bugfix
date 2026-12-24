@@ -1,0 +1,6 @@
+phase-helpers.sh: The insopts(), diropts(), exeopts() and libopts() functions
+now uniformly reject both -s and --strip. They also die if an option lacks its
+required argument.
+
+Previously, diropts() rejected neither, whereas the other three rejected only
+-s, and did so even where it was the argument of another option.

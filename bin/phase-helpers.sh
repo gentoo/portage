@@ -123,41 +123,55 @@ docinto() {
 	fi
 }
 
-insopts() {
-	local IFS
 
-	if has -s "$@"; then
-		die "Never call insopts() with -s"
-	else
-		export INSOPTIONS=$*
-	fi
+# Assigns to REPLY a space-separated argument list for install(1). Rejects -s,
+# --strip and options lacking a required option-argument.
+#
+# No attempt is made to accommodate abbreviated long options or to unpick
+# clusters of short options, such as -ps.
+__join_install_opts() {
+	local IFS n
+
+	REPLY=$*
+
+	while (( $# )); do
+		n=1
+		case $1 in
+			-s|--strip)
+				die "${FUNCNAME[1]}: the $1 option is not permitted"
+				;;
+			--)
+				break
+				;;
+			# The option-argument may itself resemble an option.
+			-g|-m|-o|-S|-t|--group|--mode|--owner|--suffix|--target-directory|--strip-program)
+				n=2
+		esac
+
+		if (( $# < n )); then
+			die "${FUNCNAME[1]}: the $1 option requires an option-argument"
+		fi
+		shift "${n}"
+	done
+}
+
+insopts() {
+	export INSOPTIONS=${| __join_install_opts "$@"; }
 }
 
 diropts() {
-	local IFS
-
-	export DIROPTIONS=$*
+	export DIROPTIONS=${| __join_install_opts "$@"; }
 }
 
 exeopts() {
-	local IFS
-
-	if has -s "$@"; then
-		die "Never call exeopts() with -s"
-	else
-		export EXEOPTIONS=$*
-	fi
+	export EXEOPTIONS=${| __join_install_opts "$@"; }
 }
 
 libopts() {
-	local IFS
-
 	if ! ___eapi_dolib_uses_libopts; then
 		die "'${FUNCNAME}' has been banned for EAPI '${EAPI}'"
-	elif has -s "$@"; then
-		die "Never call libopts() with -s"
 	else
-		export LIBOPTIONS=$*
+		export LIBOPTIONS=${| __join_install_opts "$@"; }
 	fi
 }
 
