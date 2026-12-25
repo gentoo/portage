@@ -106,6 +106,7 @@ from portage.util.lafilefixer import rewrite_lafile
 from portage.util.path import first_existing
 from portage.util.socks5 import get_socks5_proxy
 from portage.versions import _pkgsplit, catpkgsplit, catsplit, pkgcmp
+from portage._build_dir import get_secure_build_dir
 
 _unsandboxed_phases = frozenset(
     [
@@ -516,6 +517,15 @@ def doebuild_environment(
         mysettings["PORTAGE_BUILDDIR"] = os.path.join(
             mysettings["BUILD_PREFIX"], mysettings["CATEGORY"], mysettings["PF"]
         )
+
+    # TODO: use FEATURES
+    # Replace PORTAGE_BUILDDIR with the /run/portage location.
+    # The actual mount is done in prepare_build_dirs().
+    assert "_PORTAGE_WRAPPED_BUILDDIR" not in mysettings
+    mysettings["_PORTAGE_WRAPPED_BUILDDIR"] = mysettings["PORTAGE_BUILDDIR"]
+    mysettings["PORTAGE_BUILDDIR"] = get_secure_build_dir(
+        mysettings["_PORTAGE_WRAPPED_BUILDDIR"]
+    )
 
     mysettings["HOME"] = os.path.join(mysettings["PORTAGE_BUILDDIR"], "homedir")
     mysettings["WORKDIR"] = os.path.join(mysettings["PORTAGE_BUILDDIR"], "work")
