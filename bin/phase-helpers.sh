@@ -239,7 +239,7 @@ usev() {
 	[[ ${#} -gt ${nargs} ]] && die "usev takes at most ${nargs} arguments"
 
 	if use ${1}; then
-		echo "${2:-${1#!}}"
+		printf '%s\n' "${2:-${1#!}}"
 		return 0
 	fi
 	return 1
@@ -248,9 +248,9 @@ usev() {
 if ___eapi_has_usex; then
 	usex() {
 		if use "$1"; then
-			echo "${2-yes}$4"
+			printf '%s\n' "${2-yes}$4"
 		else
-			echo "${3-no}$5"
+			printf '%s\n' "${3-no}$5"
 		fi
 		return 0
 	}
@@ -336,9 +336,9 @@ __use_configure_option() {
 	fi
 
 	if use "$1"; then
-		echo "--${enabled}-${2:-$1}${suffix}"
+		printf '%s\n' "--${enabled}-${2:-$1}${suffix}"
 	else
-		echo "--${disabled}-${2:-$1}"
+		printf '%s\n' "--${disabled}-${2:-$1}"
 	fi
 }
 
@@ -678,9 +678,10 @@ econf() {
 
 		if ! "${ECONF_SOURCE}/configure" "$@" ; then
 			if [[ -s config.log ]]; then
-				echo
-				echo "!!! Please attach the following file when seeking support:"
-				echo "!!! ${PWD}/config.log"
+				printf '%s\n' \
+					"" \
+					"!!! Please attach the following file when seeking support:" \
+					"!!! ${PWD}/config.log"
 			fi
 
 			# econf dies unconditionally in EAPIs 0 to 3
@@ -1003,7 +1004,7 @@ if ___eapi_has_get_libdir; then
 
 		[[ -n ${ABI} && -n ${!libdir_var} ]] && libdir=${!libdir_var}
 
-		echo "${libdir}"
+		printf '%s\n' "${libdir}"
 	}
 fi
 
@@ -1262,7 +1263,7 @@ fi
 if ___eapi_has_pipestatus; then
 	pipestatus() {
 		local status=( "${PIPESTATUS[@]}" )
-		local s ret=0 verbose=""
+		local verbose ret=0 IFS s
 
 		[[ ${1} == -v ]] && { verbose=1; shift; }
 		[[ $# -ne 0 ]] && die "usage: pipestatus [-v]"
@@ -1271,7 +1272,7 @@ if ___eapi_has_pipestatus; then
 			[[ ${s} -ne 0 ]] && ret=${s}
 		done
 
-		[[ ${verbose} ]] && echo "${status[@]}"
+		[[ ${verbose} ]] && printf '%s\n' "${status[*]}"
 		return "${ret}"
 	}
 fi
