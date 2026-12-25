@@ -298,47 +298,41 @@ use() {
 }
 
 use_with() {
-	if [[ -z "${1}" ]]; then
-		echo "!!! use_with() called without a parameter." >&2
-		echo "!!! use_with <USEFLAG> [<flagname> [value]]" >&2
-		return 1
-	fi
-
-	if ___eapi_use_enable_empty_third_arg; then
-		local UW_SUFFIX=${3+=$3}
-	else
-		local UW_SUFFIX=${3:+=$3}
-	fi
-	local UWORD=${2:-$1}
-
-	if use ${1}; then
-		echo "--with-${UWORD}${UW_SUFFIX}"
-	else
-		echo "--without-${UWORD}"
-	fi
-	return 0
+	__use_configure_option with without "$@"
 }
 
 use_enable() {
-	if [[ -z "${1}" ]]; then
-		echo "!!! use_enable() called without a parameter." >&2
-		echo "!!! use_enable <USEFLAG> [<flagname> [value]]" >&2
+	__use_configure_option enable disable "$@"
+}
+
+# Prints a configure option on behalf of use_with() and use_enable(). The first
+# and second parameters shall be taken as the words that precede the option name
+# if the USE flag is enabled or disabled, respectively. The remaining parameters
+# shall be taken as those of the calling function. If no USE flag is specified,
+# the return value shall be non-zero.
+__use_configure_option() {
+	local enabled=$1 disabled=$2
+	local suffix
+	shift 2
+
+	if [[ ! $1 ]]; then
+		printf >&2 '!!! %s\n' \
+			"${FUNCNAME[1]}() called without a parameter." \
+			"${FUNCNAME[1]} <USEFLAG> [<flagname> [value]]"
 		return 1
 	fi
 
 	if ___eapi_use_enable_empty_third_arg; then
-		local UE_SUFFIX=${3+=$3}
+		suffix=${3+=$3}
 	else
-		local UE_SUFFIX=${3:+=$3}
+		suffix=${3:+=$3}
 	fi
-	local UWORD=${2:-$1}
 
-	if use ${1}; then
-		echo "--enable-${UWORD}${UE_SUFFIX}"
+	if use "$1"; then
+		echo "--${enabled}-${2:-$1}${suffix}"
 	else
-		echo "--disable-${UWORD}"
+		echo "--${disabled}-${2:-$1}"
 	fi
-	return 0
 }
 
 unpack() {
