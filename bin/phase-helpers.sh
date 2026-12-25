@@ -180,56 +180,50 @@ libopts() {
 }
 
 docompress() {
-	___eapi_has_docompress || die "'docompress' not supported in this EAPI"
+	local -a REPLY
 
-	local f g
-	if [[ ${1} = "-x" ]]; then
-		shift
+	___eapi_has_docompress || die "'${FUNCNAME}' not supported in this EAPI"
 
-		for f; do
-			f=${| __strip_duplicate_slashes "${f}"; }; f=${f%/}
-			[[ ${f:0:1} = / ]] || f="/${f}"
-			for g in "${PORTAGE_DOCOMPRESS_SKIP[@]}"; do
-				[[ ${f} = "${g}" ]] && continue 2
-			done
-			PORTAGE_DOCOMPRESS_SKIP[${#PORTAGE_DOCOMPRESS_SKIP[@]}]=${f}
-		done
+	if [[ $1 == -x ]]; then
+		__unique_paths "${PORTAGE_DOCOMPRESS_SKIP[@]}" "${@:2}"
+		PORTAGE_DOCOMPRESS_SKIP=( "${REPLY[@]}" )
 	else
-		for f; do
-			f=${| __strip_duplicate_slashes "${f}"; }; f=${f%/}
-			[[ ${f:0:1} = / ]] || f="/${f}"
-			for g in "${PORTAGE_DOCOMPRESS[@]}"; do
-				[[ ${f} = "${g}" ]] && continue 2
-			done
-			PORTAGE_DOCOMPRESS[${#PORTAGE_DOCOMPRESS[@]}]=${f}
-		done
+		__unique_paths "${PORTAGE_DOCOMPRESS[@]}" "$@"
+		PORTAGE_DOCOMPRESS=( "${REPLY[@]}" )
 	fi
 }
 
 dostrip() {
+	local -a REPLY
+
 	___eapi_has_dostrip || die "'${FUNCNAME}' not supported in this EAPI"
 
-	local f g
-	if [[ $1 = "-x" ]]; then
-		shift
-		for f; do
-			f=${| __strip_duplicate_slashes "${f}"; }; f=${f%/}
-			[[ ${f:0:1} = / ]] || f="/${f}"
-			for g in "${PORTAGE_DOSTRIP_SKIP[@]}"; do
-				[[ ${f} = "${g}" ]] && continue 2
-			done
-			PORTAGE_DOSTRIP_SKIP+=( "${f}" )
-		done
+	if [[ $1 == -x ]]; then
+		__unique_paths "${PORTAGE_DOSTRIP_SKIP[@]}" "${@:2}"
+		PORTAGE_DOSTRIP_SKIP=( "${REPLY[@]}" )
 	else
-		for f; do
-			f=${| __strip_duplicate_slashes "${f}"; }; f=${f%/}
-			[[ ${f:0:1} = / ]] || f="/${f}"
-			for g in "${PORTAGE_DOSTRIP[@]}"; do
-				[[ ${f} = "${g}" ]] && continue 2
-			done
-			PORTAGE_DOSTRIP+=( "${f}" )
-		done
+		__unique_paths "${PORTAGE_DOSTRIP[@]}" "$@"
+		PORTAGE_DOSTRIP=( "${REPLY[@]}" )
 	fi
+}
+
+# Normalises pathnames on behalf of docompress() and dostrip(). Each parameter
+# shall be made to begin with a <slash>, and to contain no repeating or trailing
+# <slash> characters. As a special case, / shall be left as is. The resulting
+# pathnames shall be assigned to the REPLY array, having been de-duplicated.
+__unique_paths() {
+	local -A seen
+	local path
+
+	REPLY=()
+	for path; do
+		path=${| __strip_duplicate_slashes "/${path}"; }
+		[[ ${path} == / ]] || path=${path%/}
+		if [[ ! ${seen[$path]} ]]; then
+			seen[$path]=1
+			REPLY+=( "${path}" )
+		fi
+	done
 }
 
 useq() {
