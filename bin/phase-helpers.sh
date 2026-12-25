@@ -37,89 +37,50 @@ assert() {
 }
 
 into() {
-	if [[ "$1" == "/" ]]; then
-		export __E_DESTTREE=""
-	else
-		export __E_DESTTREE=$1
-		if ! ___eapi_has_prefix_vars; then
-			local ED=${D}
-		fi
-		if [[ ! -d "${ED%/}/${__E_DESTTREE#/}" ]]; then
-			install -d "${ED%/}/${__E_DESTTREE#/}"
-
-			local ret=$?
-			if [[ ${ret} -ne 0 ]] ; then
-				__helpers_die "${FUNCNAME[0]} failed"
-				return ${ret}
-			fi
-		fi
-	fi
-
+	__set_desttree __E_DESTTREE "$1" || return
 	if ___eapi_has_legacy_desttree_vars; then
 		export DESTTREE=${__E_DESTTREE}
 	fi
 }
 
 insinto() {
-	if [[ "${1}" == "/" ]]; then
-		export __E_INSDESTTREE=""
-	else
-		export __E_INSDESTTREE=${1}
-		if ! ___eapi_has_prefix_vars; then
-			local ED=${D}
-		fi
-		if [[ ! -d "${ED%/}/${__E_INSDESTTREE#/}" ]]; then
-			install -d "${ED%/}/${__E_INSDESTTREE#/}"
-
-			local ret=$?
-			if [[ ${ret} -ne 0 ]] ; then
-				__helpers_die "${FUNCNAME[0]} failed"
-				return ${ret}
-			fi
-		fi
-	fi
-
+	__set_desttree __E_INSDESTTREE "$1" || return
 	if ___eapi_has_legacy_desttree_vars; then
 		export INSDESTTREE=${__E_INSDESTTREE}
 	fi
 }
 
 exeinto() {
-	if [[ "${1}" == "/" ]]; then
-		export __E_EXEDESTTREE=""
-	else
-		export __E_EXEDESTTREE="${1}"
-		if ! ___eapi_has_prefix_vars; then
-			local ED=${D}
-		fi
-		if [[ ! -d "${ED%/}/${__E_EXEDESTTREE#/}" ]]; then
-			install -d "${ED%/}/${__E_EXEDESTTREE#/}"
-
-			local ret=$?
-			if [[ ${ret} -ne 0 ]] ; then
-				__helpers_die "${FUNCNAME[0]} failed"
-				return ${ret}
-			fi
-		fi
-	fi
+	__set_desttree __E_EXEDESTTREE "$1"
 }
 
 docinto() {
-	if [[ "${1}" == "/" ]]; then
-		export __E_DOCDESTTREE=""
-	else
-		export __E_DOCDESTTREE="${1}"
-		if ! ___eapi_has_prefix_vars; then
-			local ED=${D}
-		fi
-		if [[ ! -d "${ED%/}/usr/share/doc/${PF}/${__E_DOCDESTTREE#/}" ]]; then
-			install -d "${ED%/}/usr/share/doc/${PF}/${__E_DOCDESTTREE#/}"
-			local ret=$?
-			if [[ ${ret} -ne 0 ]] ; then
-				__helpers_die "${FUNCNAME[0]} failed"
-				return ${ret}
-			fi
-		fi
+	__set_desttree __E_DOCDESTTREE "$1" "/usr/share/doc/${PF}"
+}
+
+# Sets a destination directory on behalf of into(), insinto(), exeinto() and
+# docinto(). The first parameter shall be taken as the name of a variable to
+# export, and the second as the pathname to assign to it. The third parameter,
+# if specified, shall be taken as the parent directory. The directory shall be
+# created within the image. Should that fail, the return value shall be
+# non-zero. As a special case, / shall be assigned as an empty string and no
+# directory created.
+__set_desttree() {
+	local name=$1 path=$2 prefix=$3
+
+	if [[ ${path} == / ]]; then
+		export -- "${name}="
+		return
+	fi
+
+	export -- "${name}=${path}"
+	if ! ___eapi_has_prefix_vars; then
+		local ED=${D}
+	fi
+	path=${ED%/}${prefix}/${path#/}
+	if [[ ! -d ${path} ]] && ! install -d "${path}"; then
+		__helpers_die "${FUNCNAME[1]} failed"
+		return 1
 	fi
 }
 
