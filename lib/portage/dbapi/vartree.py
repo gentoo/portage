@@ -5,7 +5,6 @@ __all__ = ["vardbapi", "vartree", "dblink"] + ["write_contents", "tar_contents"]
 
 import argparse
 import bz2
-import contextlib
 import errno
 import filecmp
 import fnmatch
@@ -416,9 +415,6 @@ class vardbapi(dbapi):
         self._conf_mem_file = self._eroot + CONFIG_MEMORY_FILE
         self._fs_lock_obj = None
         self._fs_lock_count = 0
-        self._fs_group_leader = None
-        self._fs_group_lock_obj = None
-        self._fs_group_lock_count = 0
         self._slot_locks = {}
 
         if vartree is None:
@@ -500,14 +496,10 @@ class vardbapi(dbapi):
             unlockdir(self._lock)
             self._lock = None
 
-    def _fs_lock(self, exclude_group=True):
+    def _fs_lock(self):
         """
         Acquire a reentrant lock, blocking, for cooperation with concurrent
         processes.
-
-        Like lock(), the state is inherited by subprocesses. In a member of
-        an _fs_lock_group, exclude_group also excludes the other members'
-        exclude_group calls. Calls without it are not excluded at all.
         """
         from portage.locks import lockfile
 
@@ -521,33 +513,11 @@ class vardbapi(dbapi):
                 self._fs_lock_obj = lockfile(self._conf_mem_file)
         self._fs_lock_count += 1
 
-        if (
-            exclude_group
-            and self._fs_group_leader is not None
-            and self._fs_group_leader != os.getpid()
-        ):
-            if self._fs_group_lock_count < 1:
-                self._fs_group_lock_obj = lockfile(
-                    self._conf_mem_file, wantnewlockfile=True
-                )
-            self._fs_group_lock_count += 1
-
-    def _fs_unlock(self, exclude_group=True):
+    def _fs_unlock(self):
         """
-        Release a lock, decrementing the recursion level. The exclude_group
-        argument must match that of the corresponding _fs_lock call.
+        Release a lock, decrementing the recursion level.
         """
         from portage.locks import unlockfile
-
-        if (
-            exclude_group
-            and self._fs_group_leader is not None
-            and self._fs_group_leader != os.getpid()
-        ):
-            if self._fs_group_lock_count <= 1:
-                unlockfile(self._fs_group_lock_obj)
-                self._fs_group_lock_obj = None
-            self._fs_group_lock_count -= 1
 
         if self._fs_lock_count <= 1:
             if self._fs_lock_obj is None:
@@ -556,23 +526,31 @@ class vardbapi(dbapi):
             self._fs_lock_obj = None
         self._fs_lock_count -= 1
 
-    @contextlib.contextmanager
-    def _fs_lock_group(self):
+    def _update_conf_mem(self, changed, removed):
         """
-        Hold the _fs_lock for the subprocesses spawned in this context, so
-        that they share it and other processes wait for all of them. The
-        caller's own _fs_lock calls do not exclude them, since a member can
-        block on output to the caller while it holds the lock.
+        Apply changes to the config memory file, keeping entries that
+        concurrent processes have written since the caller read it.
+
+        Reading or replacing the file would release an _fs_lock, which locks
+        the file itself, so this uses a separate lock file.
+
+        @param changed: entries to add or replace
+        @type changed: dict
+        @param removed: keys of entries to remove
+        @type removed: iterable
         """
-        if self._fs_group_leader is not None:
-            raise AssertionError("already leading a group")
-        self._fs_lock()
-        self._fs_group_leader = os.getpid()
+        from portage.locks import lockfile, unlockfile
+        from portage.util import grabdict, writedict
+
+        lock = lockfile(self._conf_mem_file, wantnewlockfile=True)
         try:
-            yield
+            conf_mem = grabdict(self._conf_mem_file)
+            for filename in removed:
+                conf_mem.pop(filename, None)
+            conf_mem.update(changed)
+            writedict(conf_mem, self._conf_mem_file)
         finally:
-            self._fs_group_leader = None
-            self._fs_unlock()
+            unlockfile(lock)
 
     def _slot_lock(self, slot_atom):
         """
@@ -2653,12 +2631,7 @@ class dblink:
                 except FileNotFoundError:
                     pass
 
-            # Members of an _fs_lock_group remove files concurrently.
-            self.vartree.dbapi._fs_lock(exclude_group=False)
-            try:
-                self._unmerge_pkgfiles(pkgfiles, others_in_slot)
-            finally:
-                self.vartree.dbapi._fs_unlock(exclude_group=False)
+            self._unmerge_pkgfiles(pkgfiles, others_in_slot)
             self._clear_contents_cache()
 
             if "postrm" in run_phases:
@@ -2847,7 +2820,7 @@ class dblink:
         @rtype: None
         """
         from portage.checksum import _perform_md5_merge as perform_md5
-        from portage.util import grabdict, normalize_path, writedict
+        from portage.util import grabdict, normalize_path
         from portage.versions import catsplit, cpv_getkey
 
         perf_md5 = perform_md5
@@ -3232,17 +3205,8 @@ class dblink:
             lines.append("")
             self._elog("elog", "postrm", lines)
 
-        # Remove stale entries from config memory. Read it again, since
-        # another member of an _fs_lock_group may have written it.
         if stale_confmem:
-            self.vartree.dbapi._fs_lock()
-            try:
-                cfgfiledict = grabdict(self.vartree.dbapi._conf_mem_file)
-                for filename in stale_confmem:
-                    cfgfiledict.pop(filename, None)
-                writedict(cfgfiledict, self.vartree.dbapi._conf_mem_file)
-            finally:
-                self.vartree.dbapi._fs_unlock()
+            self.vartree.dbapi._update_conf_mem({}, stale_confmem)
 
         # remove self from vartree database so that our own virtual gets zapped if we're the last node
         self.vartree.zap(self.mycpv)
@@ -5369,7 +5333,7 @@ class dblink:
         return backup_p
 
     def _merge_contents(self, srcroot, destroot, cfgfiledict):
-        from portage.util import atomic_ofstream, writedict
+        from portage.util import atomic_ofstream
 
         cfgfiledict_orig = cfgfiledict.copy()
 
@@ -5445,12 +5409,12 @@ class dblink:
 
         # write out our collection of md5sums
         if cfgfiledict != cfgfiledict_orig:
-            cfgfiledict.pop("IGNORE", None)
-            try:
-                writedict(cfgfiledict, self.vartree.dbapi._conf_mem_file)
-            except InvalidLocation:
-                self.settings._init_dirs()
-                writedict(cfgfiledict, self.vartree.dbapi._conf_mem_file)
+            # Others may have written the file since cfgfiledict was read.
+            changed = {
+                k: v for k, v in cfgfiledict.items() if cfgfiledict_orig.get(k) != v
+            }
+            removed = cfgfiledict_orig.keys() - cfgfiledict.keys()
+            self.vartree.dbapi._update_conf_mem(changed, removed)
 
         return os.EX_OK
 

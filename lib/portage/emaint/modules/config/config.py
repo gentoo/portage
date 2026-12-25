@@ -5,7 +5,7 @@ import os
 
 import portage
 from portage.const import PRIVATE_PATH
-from portage.util import grabdict, writedict
+from portage.util import grabdict
 
 
 class CleanConfig:
@@ -52,21 +52,21 @@ class CleanConfig:
         root = self._root
         if root == "/":
             root = None
-        modified = False
+        removed = []
         for config in sorted(configs):
             if root is None:
                 full_path = config
             else:
                 full_path = os.path.join(root, config.lstrip(os.sep))
             if not os.path.exists(full_path):
-                modified = True
-                configs.pop(config)
+                removed.append(config)
                 messages.append(f"  {config}")
             if onProgress:
                 onProgress(maxval, i + 1)
                 i += 1
-        if modified:
-            writedict(configs, self.target)
+        if removed:
+            vardb = portage.db[portage.settings["EROOT"]]["vartree"].dbapi
+            vardb._update_conf_mem({}, removed)
         msgs = self._format_output(messages, True)
         return (True, msgs)
 
