@@ -322,6 +322,13 @@ __use_configure_option() {
 		return 1
 	fi
 
+	# PMS forbids the one-argument form for negated flags. Were it
+	# permitted, the option name would default to that of the flag,
+	# <exclamation-mark> included.
+	if [[ $1 == !* && ! $2 ]]; then
+		die "${FUNCNAME[1]}: ${1@Q} requires an option name"
+	fi
+
 	if ___eapi_use_enable_empty_third_arg; then
 		suffix=${3+=$3}
 	else

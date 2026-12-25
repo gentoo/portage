@@ -1,0 +1,2 @@
+phase-helpers.sh: The use_with() and use_enable() functions now die if given a
+negated USE flag without an option name, as PMS forbids this usage.
