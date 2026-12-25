@@ -30,6 +30,7 @@ from portage.util import (
     writemsg,
 )
 from portage.util.install_mask import _raise_exc
+from portage._build_dir import mount_secure_build_dir
 
 
 def prepare_build_dirs(myroot=None, settings=None, cleanup=False):
@@ -99,6 +100,13 @@ def prepare_build_dirs(myroot=None, settings=None, cleanup=False):
             except PortageException:
                 if not os.path.isdir(mydir):
                     raise
+
+        # Wrap PORTAGE_BUILDDIR
+        if "_PORTAGE_WRAPPED_BUILDDIR" in mysettings:
+            mount_secure_build_dir(
+                mysettings["_PORTAGE_WRAPPED_BUILDDIR"], mysettings["PORTAGE_BUILDDIR"]
+            )
+
         for dir_key in ("HOME", "PKG_LOGDIR", "T"):
             ensure_dirs(mysettings[dir_key], mode=0o755)
             apply_secpass_permissions(
