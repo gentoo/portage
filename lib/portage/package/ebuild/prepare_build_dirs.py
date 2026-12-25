@@ -30,6 +30,7 @@ from portage.util import (
     writemsg,
 )
 from portage.util.install_mask import _raise_exc
+from portage._build_dir import get_secure_build_dir
 
 
 def prepare_build_dirs(myroot=None, settings=None, cleanup=False):
@@ -122,6 +123,12 @@ def prepare_build_dirs(myroot=None, settings=None, cleanup=False):
     except FileNotFound as e:
         writemsg(_("File Not Found: '%s'\n") % str(e), noiselevel=-1)
         return 1
+
+    # Wrap PORTAGE_BUILDDIR
+    # TODO: use FEATURES
+    mysettings["PORTAGE_BUILDDIR"] = get_secure_build_dir(
+        mysettings["PORTAGE_BUILDDIR"]
+    )
 
     # Reset state for things like noauto and keepwork in FEATURES.
     for x in (".die_hooks",):

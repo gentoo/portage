@@ -200,8 +200,8 @@ adddeny()    { __sb_append_var DENY    "$@" ; }
 addpredict() { __sb_append_var PREDICT "$@" ; }
 
 addread /
-addread "${PORTAGE_TMPDIR}/portage"
-addwrite "${PORTAGE_TMPDIR}/portage"
+addread "${PORTAGE_BUILDDIR}"
+addwrite "${PORTAGE_BUILDDIR}"
 [[ -n ${PORTAGE_GPG_DIR} ]] && addpredict "${PORTAGE_GPG_DIR}"
 
 # Avoid sandbox violations in temporary directories.
