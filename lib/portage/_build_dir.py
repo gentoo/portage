@@ -19,9 +19,10 @@ def _get_secure_build_dir_path(identifier: str) -> str:
 
 def get_secure_build_dir(real_build_dir: str) -> str:
     new_dir = _get_secure_build_dir_path(real_build_dir)
-    if not os.path.ismount(new_dir):
-        ensure_dirs(new_dir)
-        subprocess.run(["mount", "--bind", real_build_dir, new_dir])
+    # always unmount, in case the bound directory got removed
+    clean_secure_build_dir(new_dir)
+    ensure_dirs(new_dir)
+    subprocess.run(["mount", "--bind", real_build_dir, new_dir])
     return new_dir
 
 
