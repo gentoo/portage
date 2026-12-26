@@ -192,6 +192,72 @@ class RebuildTestCase(TestCase):
         finally:
             playground.cleanup()
 
+    def testRebuildBinPkgs(self):
+        ebuilds = {
+            "app-misc/A-0": {
+                "DEPEND": "dev-libs/B",
+                "RDEPEND": "dev-libs/B",
+            }
+        }
+
+        binpkgs = {
+            "dev-libs/B-0": {
+                "BUILD_ID": "1",
+                "BUILD_TIME": "1",
+            },
+        }
+
+        binrepos = {
+            "test_binrepo": binpkgs
+            | {
+                "app-misc/A-0": {
+                    "BUILD_ID": "2",
+                    "BUILD_TIME": "2",
+                    "DEPEND": "dev-libs/B",
+                    "RDEPEND": "dev-libs/B",
+                },
+            }
+        }
+
+        test_case = ResolverPlaygroundTestCase(
+            ["app-misc/A"],
+            success=True,
+            options={"--getbinpkg": True, "--rebuild-if-unbuilt": True},
+            mergelist=["[binary]dev-libs/B-0-1", "[binary,remote]app-misc/A-0-2"],
+        )
+
+        playground = ResolverPlayground(
+            ebuilds=ebuilds, binpkgs=binpkgs, binrepos=binrepos, binpkg_mtime=1000000000
+        )
+        try:
+            playground.run_TestCase(test_case)
+            self.assertEqual(test_case.test_success, True, test_case.fail_msg)
+        finally:
+            playground.cleanup()
+
+        binpkgs = {
+            "dev-libs/B-0": {
+                "BUILD_ID": "3",
+                "BUILD_TIME": "3",
+            },
+        }
+
+        test_case = ResolverPlaygroundTestCase(
+            ["app-misc/A"],
+            success=True,
+            options={"--getbinpkg": True, "--rebuild-if-unbuilt": True},
+            mergelist=["[binary]dev-libs/B-0-3", "app-misc/A-0"],
+        )
+
+        playground = ResolverPlayground(
+            ebuilds=ebuilds, binpkgs=binpkgs, binrepos=binrepos, binpkg_mtime=1000000000
+        )
+        try:
+            playground.run_TestCase(test_case)
+            self.assertEqual(test_case.test_success, True, test_case.fail_msg)
+        finally:
+            playground.cleanup()
+
     def testRebuildCrossRoot(self):
         """
         Track a dep in both DEPEND and BDEPEND once per root.

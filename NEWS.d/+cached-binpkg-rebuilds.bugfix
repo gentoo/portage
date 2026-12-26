@@ -1,0 +1,2 @@
+bintree: Don't trigger rebuilds with --rebuild-when-unbuilt when a remote binpkg
+depends on a locally cached binpkg from the same binhost.

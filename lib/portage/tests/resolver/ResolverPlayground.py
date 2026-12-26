@@ -178,6 +178,7 @@ class ResolverPlayground:
         targetroot=False,
         sysroot=False,
         share_metadata=True,
+        binpkg_mtime=None,
         debug=False,
     ):
         """
@@ -189,6 +190,9 @@ class ResolverPlayground:
         share_metadata: whether the metadata of the ebuilds may be shared
                 with other playgrounds (see TEST-NOTES). Pass False for a
                 test that exercises metadata generation itself.
+        binpkg_mtime: the mtime to set against the created binpkg files.
+                By default, these are unset for local binpkgs and fixed
+                for remote binpkgs.
         """
 
         self.debug = debug
@@ -316,12 +320,14 @@ class ResolverPlayground:
         self.settings, self.trees = self._load_config()
 
         self.gpg = None
-        self._create_binpkgs(self.pkgdir, binpkgs)
+        self._create_binpkgs(self.pkgdir, binpkgs, mtime=binpkg_mtime)
         self._create_ebuild_manifests(ebuilds)
 
         for binrepo, binpkgs in binrepos.items():
             binrepo_dir = self._get_binrepo_dir(binrepo)
-            self._create_binpkgs(binrepo_dir, binpkgs, mtime=_BINREPO_MTIME)
+            self._create_binpkgs(
+                binrepo_dir, binpkgs, mtime=binpkg_mtime or _BINREPO_MTIME
+            )
 
         portage.util.noiselimit = 0
 
@@ -1371,6 +1377,8 @@ def _mergelist_str(x, depgraph):
             mergelist_str = f"[{desc}]{mergelist_str}"
         if x.root != depgraph._frozen_config._running_root.root:
             mergelist_str += "{targetroot}"
+        if depgraph.will_buildpkgonly(x):
+            mergelist_str += "{buildpkgonly}"
     return mergelist_str
 
 

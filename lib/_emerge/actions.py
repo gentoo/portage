@@ -557,7 +557,7 @@ def action_build(
 
     ldpath_mtimes = mtimedb["ldpath"]
     favorites = []
-    buildpkgonly = "--buildpkgonly" in myopts
+    buildpkgonly = myopts.get("--buildpkgonly") is True
     pretend = "--pretend" in myopts
     fetchonly = "--fetchonly" in myopts or "--fetch-all-uri" in myopts
     ask = "--ask" in myopts
@@ -4007,7 +4007,7 @@ def run_action(emerge_config):
 
     # NOTE: adjust_configs() can map options to FEATURES, so any relevant
     # options adjustments should be made prior to calling adjust_configs().
-    if "--buildpkgonly" in emerge_config.opts:
+    if emerge_config.opts.get("--buildpkgonly") is True:
         emerge_config.opts["--buildpkg"] = True
 
     if "getbinpkg" in emerge_config.target_config.settings.features:
@@ -4263,7 +4263,7 @@ def run_action(emerge_config):
     fetchonly = (
         "--fetchonly" in emerge_config.opts or "--fetch-all-uri" in emerge_config.opts
     )
-    buildpkgonly = "--buildpkgonly" in emerge_config.opts
+    buildpkgonly = emerge_config.opts.get("--buildpkgonly") is True
 
     # check if root user is the current user for the actions where emerge needs this
     if portage.data.secpass < 2:
