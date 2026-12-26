@@ -1,7 +1,5 @@
 py.install_sources(
     [
-        'extendedfutures.py',
-        'futures.py',
         'iter_completed.py',
         'retry.py',
         'unix_events.py',
