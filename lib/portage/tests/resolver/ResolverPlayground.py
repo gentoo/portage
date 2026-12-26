@@ -882,6 +882,7 @@ class ResolverPlayground:
             "DISTDIR": self.distdir,
             "EMERGE_WARNING_DELAY": "0",
             "FEATURES": "${FEATURES} binpkg-signing gpg-keepalive",
+            "PATH": os.environ.get("PATH", ""),
             "PKGDIR": self.pkgdir,
             "PORTAGE_INST_GID": str(portage.data.portage_gid),
             "PORTAGE_INST_UID": str(portage.data.portage_uid),

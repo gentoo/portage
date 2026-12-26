@@ -1484,6 +1484,23 @@ class config:
                 )
             )
 
+        # Ebuild phases ignore PATH from the calling environment.
+        if not portage._sync_mode and not any(
+            "PATH" in d for d in self.lookuplist if d is not self.configdict["env"]
+        ):
+            broot = self["BROOT"] or os.sep
+            writemsg(
+                _(
+                    "\n!!! PATH is not set in %s, so ebuild phases will fail.\n"
+                    "!!! Set it in %s and run env-update.\n\n"
+                )
+                % (
+                    os.path.join(broot, "etc", "profile.env"),
+                    os.path.join(broot, "etc", "env.d"),
+                ),
+                noiselevel=-1,
+            )
+
         abs_user_virtuals = os.path.join(self["PORTAGE_CONFIGROOT"], USER_VIRTUALS_FILE)
         if os.path.exists(abs_user_virtuals):
             writemsg("\n!!! /etc/portage/virtuals is deprecated and ignored.\n")
