@@ -11,13 +11,9 @@ __all__ = (
     "Lock",
     "TimeoutError",
     "ensure_future",
-    "get_child_watcher",
     "get_event_loop",
-    "get_event_loop_policy",
     "iscoroutinefunction",
     "run",
-    "set_child_watcher",
-    "set_event_loop_policy",
     "shield",
     "sleep",
     "wait",
@@ -55,60 +51,15 @@ from portage.util._eventloop.asyncio_event_loop import (
     AsyncioEventLoop as _AsyncioEventLoop,
 )
 
-_lock = threading.Lock()
-_policy = None
-
-
-def get_event_loop_policy():
-    """
-    Get the current event loop policy.
-
-    @rtype: asyncio.AbstractEventLoopPolicy (or compatible)
-    @return: the current event loop policy
-    """
-    from portage.util.futures.unix_events import _PortageEventLoopPolicy
-
-    global _lock, _policy
-    with _lock:
-        if _policy is None:
-            _policy = _PortageEventLoopPolicy()
-        return _policy
-
-
-def set_event_loop_policy(policy):
-    """
-    Set the current event loop policy. If policy is None, the default
-    policy is restored.
-
-    @type policy: asyncio.AbstractEventLoopPolicy or None
-    @param policy: new event loop policy
-    """
-    from portage.util.futures.unix_events import _PortageEventLoopPolicy
-
-    global _lock, _policy
-    with _lock:
-        _policy = policy or _PortageEventLoopPolicy()
-
 
 def get_event_loop():
     """
-    Equivalent to calling get_event_loop_policy().get_event_loop().
+    Get the event loop for the current context.
 
     @rtype: asyncio.AbstractEventLoop (or compatible)
     @return: the event loop for the current context
     """
-    return get_event_loop_policy().get_event_loop()
-
-
-def get_child_watcher():
-    """Equivalent to calling get_event_loop_policy().get_child_watcher()."""
-    return get_event_loop_policy().get_child_watcher()
-
-
-def set_child_watcher(watcher):
-    """Equivalent to calling
-    get_event_loop_policy().set_child_watcher(watcher)."""
-    return get_event_loop_policy().set_child_watcher(watcher)
+    return _safe_loop()
 
 
 # Emulate run since it's the preferred python API.
