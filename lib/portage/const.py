@@ -306,6 +306,8 @@ TIMESTAMP_FORMAT = "%a, %d %b %Y %H:%M:%S +0000"  # to be used with time.gmtime(
 PORTAGE_PYM_PACKAGES = ("_emerge", "portage")
 
 RETURNCODE_POSTINST_FAILURE = 5
+RETURNCODE_REPLACED_UNMERGE_FAILURE = 6
+RETURNCODE_POSTINST_AND_REPLACED_UNMERGE_FAILURE = 7
 
 # ===========================================================================
 # END OF CONSTANTS -- END OF CONSTANTS -- END OF CONSTANTS -- END OF CONSTANT
