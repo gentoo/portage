@@ -278,10 +278,7 @@ def _safe_loop(create: Optional[bool] = True) -> Optional[_AsyncioEventLoop]:
             if not create:
                 return None
             try:
-                try:
-                    _loop = _real_asyncio.get_running_loop()
-                except AttributeError:
-                    _loop = _real_asyncio.get_event_loop()
+                _loop = _real_asyncio.get_running_loop()
             except RuntimeError:
                 mainloop = _thread_weakrefs.mainloop
                 if (
