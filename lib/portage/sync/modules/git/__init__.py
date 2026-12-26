@@ -5,7 +5,6 @@ doc = """Git plug-in module for portage.
 Performs a git pull on repositories."""
 __doc__ = doc[:]
 
-from portage.localization import _
 from portage.sync.config_checks import CheckSyncConfig
 from portage.util import writemsg_level
 
@@ -29,7 +28,7 @@ class CheckGitConfig(CheckSyncConfig):
             except ValueError:
                 writemsg_level(
                     "!!! %s\n"
-                    % _("%s value is not a number: '%s'")
+                    % "%s value is not a number: '%s'"
                     % (attr.replace("_", "-"), d),
                     level=self.logger.ERROR,
                     noiselevel=-1,
@@ -45,7 +44,7 @@ class CheckGitConfig(CheckSyncConfig):
         if v not in ("yes", "no", "true", "false"):
             writemsg_level(
                 "!!! %s\n"
-                % _("sync-git-verify-commit-signature not one of: %s")
+                % "sync-git-verify-commit-signature not one of: %s"
                 % ("{yes, no, true, false}"),
                 level=self.logger.ERROR,
                 noiselevel=-1,

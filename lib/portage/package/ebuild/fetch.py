@@ -44,7 +44,6 @@ from portage.exception import (
     PortageException,
     TryAgain,
 )
-from portage.localization import _
 from portage.locks import lockfile, unlockfile
 from portage.output import EOutput, colorize
 from portage.process import spawn
@@ -273,9 +272,7 @@ async def _ensure_distdir(settings, distdir):
             # The directory has just been created
             # and therefore it must be empty.
             return
-        writemsg(
-            _("Adjusting permissions recursively: '%s'\n") % distdir, noiselevel=-1
-        )
+        writemsg(f"Adjusting permissions recursively: '{distdir}'\n", noiselevel=-1)
         if not apply_recursive_permissions(
             distdir,
             gid=dir_gid,
@@ -286,7 +283,7 @@ async def _ensure_distdir(settings, distdir):
             onerror=_raise_exc,
         ):
             raise OperationNotPermitted(
-                _("Failed to apply recursive permissions for the portage group.")
+                "Failed to apply recursive permissions for the portage group."
             )
 
 
@@ -346,12 +343,10 @@ def _check_digests(filename, digests, show_errors=1):
     verified_ok, reason = verify_all(filename, digests)
     if not verified_ok:
         if show_errors:
+            writemsg(f"!!! Previously fetched file: '{filename}'\n", noiselevel=-1)
+            writemsg(f"!!! Reason: {reason[0]}\n", noiselevel=-1)
             writemsg(
-                _("!!! Previously fetched" " file: '%s'\n") % filename, noiselevel=-1
-            )
-            writemsg(_("!!! Reason: %s\n") % reason[0], noiselevel=-1)
-            writemsg(
-                _("!!! Got:      %s\n" "!!! Expected: %s\n") % (reason[1], reason[2]),
+                f"!!! Got:      {reason[1]}\n!!! Expected: {reason[2]}\n",
                 noiselevel=-1,
             )
         return False
@@ -378,7 +373,7 @@ def _check_distfile(filename, digests, eout, show_errors=1, hash_filter=None):
         return (False, st)
     if not digests:
         if size is not None:
-            eout.ebegin(_("%s size ;-)") % os.path.basename(filename))
+            eout.ebegin(f"{os.path.basename(filename)} size ;-)")
             eout.eend(0)
         elif st.st_size == 0:
             # Zero-byte distfiles are always invalid.
@@ -867,7 +862,7 @@ async def async_fetch(
         # Since the force parameter can trigger unnecessary fetch when the
         # digests match, do not allow force=True when digests are provided.
         raise PortageException(
-            _("fetch: force=True is not allowed when digests are provided")
+            "fetch: force=True is not allowed when digests are provided"
         )
 
     if not myuris:
@@ -884,9 +879,7 @@ async def async_fetch(
             # lmirror should allow you to bypass mirror restrictions.
             # XXX: This is not a good thing, and is temporary at best.
             print(
-                _(
-                    '>>> "mirror" mode desired and "mirror" restriction found; skipping fetch.'
-                )
+                '>>> "mirror" mode desired and "mirror" restriction found; skipping fetch.'
             )
             return 1
 
@@ -903,7 +896,7 @@ async def async_fetch(
         )
     except (ValueError, OverflowError):
         writemsg(
-            _(
+            (
                 "!!! Variable PORTAGE_FETCH_CHECKSUM_TRY_MIRRORS"
                 " contains non-integer value: '%s'\n"
             )
@@ -911,14 +904,14 @@ async def async_fetch(
             noiselevel=-1,
         )
         writemsg(
-            _("!!! Using PORTAGE_FETCH_CHECKSUM_TRY_MIRRORS " "default value: %s\n")
-            % checksum_failure_max_tries,
+            "!!! Using PORTAGE_FETCH_CHECKSUM_TRY_MIRRORS "
+            "default value: %s\n" % checksum_failure_max_tries,
             noiselevel=-1,
         )
         v = checksum_failure_max_tries
     if v < 1:
         writemsg(
-            _(
+            (
                 "!!! Variable PORTAGE_FETCH_CHECKSUM_TRY_MIRRORS"
                 " contains value less than 1: '%s'\n"
             )
@@ -926,8 +919,8 @@ async def async_fetch(
             noiselevel=-1,
         )
         writemsg(
-            _("!!! Using PORTAGE_FETCH_CHECKSUM_TRY_MIRRORS " "default value: %s\n")
-            % checksum_failure_max_tries,
+            "!!! Using PORTAGE_FETCH_CHECKSUM_TRY_MIRRORS "
+            "default value: %s\n" % checksum_failure_max_tries,
             noiselevel=-1,
         )
         v = checksum_failure_max_tries
@@ -944,7 +937,7 @@ async def async_fetch(
         match = _fetch_resume_size_re.match(fetch_resume_size)
         if match is None or (match.group(2).upper() not in _size_suffix_map):
             writemsg(
-                _(
+                (
                     "!!! Variable PORTAGE_FETCH_RESUME_MIN_SIZE"
                     " contains an unrecognized format: '%s'\n"
                 )
@@ -952,8 +945,8 @@ async def async_fetch(
                 noiselevel=-1,
             )
             writemsg(
-                _("!!! Using PORTAGE_FETCH_RESUME_MIN_SIZE " "default value: %s\n")
-                % fetch_resume_size_default,
+                "!!! Using PORTAGE_FETCH_RESUME_MIN_SIZE "
+                "default value: %s\n" % fetch_resume_size_default,
                 noiselevel=-1,
             )
             fetch_resume_size = None
@@ -998,18 +991,14 @@ async def async_fetch(
             writemsg(
                 colorize(
                     "BAD",
-                    _(
-                        "!!! For fetching to a read-only filesystem, "
-                        "locking should be turned off.\n"
-                    ),
+                    "!!! For fetching to a read-only filesystem, "
+                    "locking should be turned off.\n",
                 ),
                 noiselevel=-1,
             )
             writemsg(
-                _(
-                    "!!! This can be done by adding -distlocks to "
-                    "FEATURES in /etc/portage/make.conf\n"
-                ),
+                "!!! This can be done by adding -distlocks to "
+                "FEATURES in /etc/portage/make.conf\n",
                 noiselevel=-1,
             )
     # 			use_locks = 0
@@ -1159,9 +1148,9 @@ async def async_fetch(
                     mirrorname not in custommirrors
                     and mirrorname not in thirdpartymirrors
                 ):
-                    writemsg(_("!!! No known mirror by the name: %s\n") % (mirrorname))
+                    writemsg(f"!!! No known mirror by the name: {mirrorname}\n")
             else:
-                writemsg(_("Invalid mirror definition in SRC_URI:\n"), noiselevel=-1)
+                writemsg("Invalid mirror definition in SRC_URI:\n", noiselevel=-1)
                 writemsg(f"  {myuri}\n", noiselevel=-1)
         else:
             if (restrict_fetch and not override_fetch) or force_mirror:
@@ -1203,16 +1192,13 @@ async def async_fetch(
             if not os.path.isdir(mysettings["DISTDIR"]):
                 writemsg(f"!!! {e!s}\n", noiselevel=-1)
                 writemsg(
-                    _("!!! Directory Not Found: DISTDIR='%s'\n")
-                    % mysettings["DISTDIR"],
+                    f"!!! Directory Not Found: DISTDIR='{mysettings['DISTDIR']}'\n",
                     noiselevel=-1,
                 )
-                writemsg(_("!!! Fetching will fail!\n"), noiselevel=-1)
+                writemsg("!!! Fetching will fail!\n", noiselevel=-1)
 
     if can_fetch and not fetch_to_ro and not os.access(mysettings["DISTDIR"], os.W_OK):
-        writemsg(
-            _("!!! No write access to '%s'\n") % mysettings["DISTDIR"], noiselevel=-1
-        )
+        writemsg(f"!!! No write access to '{mysettings['DISTDIR']}'\n", noiselevel=-1)
         can_fetch = False
 
     distdir_writable = can_fetch and not fetch_to_ro
@@ -1240,16 +1226,14 @@ async def async_fetch(
                 got.discard("size")
                 got = " ".join(sorted(got))
                 reason = (
-                    _("Insufficient data for checksum verification"),
+                    "Insufficient data for checksum verification",
                     got,
                     expected,
                 )
+                writemsg(f"!!! Fetched file: {myfile} VERIFY FAILED!\n", noiselevel=-1)
+                writemsg(f"!!! Reason: {reason[0]}\n", noiselevel=-1)
                 writemsg(
-                    _("!!! Fetched file: %s VERIFY FAILED!\n") % myfile, noiselevel=-1
-                )
-                writemsg(_("!!! Reason: %s\n") % reason[0], noiselevel=-1)
-                writemsg(
-                    _("!!! Got:      %s\n!!! Expected: %s\n") % (reason[1], reason[2]),
+                    f"!!! Got:      {reason[1]}\n!!! Expected: {reason[2]}\n",
                     noiselevel=-1,
                 )
 
@@ -1321,7 +1305,7 @@ async def async_fetch(
                     file_lock = lockfile(myfile_path, wantnewlockfile=1, **lock_kwargs)
                 except TryAgain:
                     writemsg(
-                        _(
+                        (
                             ">>> File '%s' is already locked by "
                             "another fetcher. Continuing...\n"
                         )
@@ -1352,8 +1336,7 @@ async def async_fetch(
                         except PortageException as e:
                             if not os.access(myfile_path, os.R_OK):
                                 writemsg(
-                                    _("!!! Failed to adjust permissions:" " %s\n")
-                                    % str(e),
+                                    f"!!! Failed to adjust permissions: {e!s}\n",
                                     noiselevel=-1,
                                 )
                             del e
@@ -1372,7 +1355,7 @@ async def async_fetch(
                 if mystat is not None:
                     if stat.S_ISDIR(mystat.st_mode):
                         writemsg_level(
-                            _(
+                            (
                                 "!!! Unable to fetch file since "
                                 "a directory is in the way: \n"
                                 "!!!   %s\n"
@@ -1391,8 +1374,7 @@ async def async_fetch(
                             mysettings, mysettings["DISTDIR"], myfile
                         )
                         writemsg_stdout(
-                            _("Refetching... " "File renamed to '%s'\n\n")
-                            % temp_filename,
+                            f"Refetching... File renamed to '{temp_filename}'\n\n",
                             noiselevel=-1,
                         )
 
@@ -1423,7 +1405,7 @@ async def async_fetch(
                             # Since the user may want to keep this file, rename
                             # it instead of deleting it.
                             writemsg(
-                                _(
+                                (
                                     ">>> Renaming distfile with size "
                                     "%d (smaller than "
                                     "PORTAGE_FETCH_RESU"
@@ -1437,8 +1419,7 @@ async def async_fetch(
                                 os.path.basename(download_path),
                             )
                             writemsg_stdout(
-                                _("Refetching... " "File renamed to '%s'\n\n")
-                                % temp_filename,
+                                f"Refetching... File renamed to '{temp_filename}'\n\n",
                                 noiselevel=-1,
                             )
                         elif mystat.st_size >= size:
@@ -1448,8 +1429,7 @@ async def async_fetch(
                                 os.path.basename(download_path),
                             )
                             writemsg_stdout(
-                                _("Refetching... " "File renamed to '%s'\n\n")
-                                % temp_filename,
+                                f"Refetching... File renamed to '{temp_filename}'\n\n",
                                 noiselevel=-1,
                             )
 
@@ -1477,26 +1457,21 @@ async def async_fetch(
                 # the file is not already fetched
                 if not has_space:
                     writemsg(
-                        _("!!! Insufficient space to store %s in %s\n")
+                        "!!! Insufficient space to store %s in %s\n"
                         % (myfile, mysettings["DISTDIR"]),
                         noiselevel=-1,
                     )
 
                     if has_space_superuser:
                         writemsg(
-                            _(
-                                "!!! Insufficient privileges to use "
-                                "remaining space.\n"
-                            ),
+                            "!!! Insufficient privileges to use " "remaining space.\n",
                             noiselevel=-1,
                         )
                         if userfetch:
                             writemsg(
-                                _(
-                                    '!!! You may set FEATURES="-userfetch"'
-                                    " in /etc/portage/make.conf in order to fetch with\n"
-                                    "!!! superuser privileges.\n"
-                                ),
+                                '!!! You may set FEATURES="-userfetch"'
+                                " in /etc/portage/make.conf in order to fetch with\n"
+                                "!!! superuser privileges.\n",
                                 noiselevel=-1,
                             )
 
@@ -1505,7 +1480,7 @@ async def async_fetch(
                         mirror_file = await async_mirror_url(mydir, myfile, mysettings)
                         try:
                             shutil.copyfile(mirror_file, download_path)
-                            writemsg(_("Local mirror has file: %s\n") % myfile)
+                            writemsg(f"Local mirror has file: {myfile}\n")
                             break
                         except OSError as e:
                             if e.errno not in (errno.ENOENT, errno.ESTALE):
@@ -1534,8 +1509,7 @@ async def async_fetch(
                         except PortageException as e:
                             if not os.access(download_path, os.R_OK):
                                 writemsg(
-                                    _("!!! Failed to adjust permissions:" " %s\n")
-                                    % (e,),
+                                    f"!!! Failed to adjust permissions: {e}\n",
                                     noiselevel=-1,
                                 )
 
@@ -1576,19 +1550,16 @@ async def async_fetch(
                             verified_ok, reason = verify_all(download_path, digests)
                             if not verified_ok:
                                 writemsg(
-                                    _("!!! Previously fetched" " file: '%s'\n")
-                                    % myfile,
+                                    f"!!! Previously fetched file: '{myfile}'\n",
                                     noiselevel=-1,
                                 )
+                                writemsg(f"!!! Reason: {reason[0]}\n", noiselevel=-1)
                                 writemsg(
-                                    _("!!! Reason: %s\n") % reason[0], noiselevel=-1
-                                )
-                                writemsg(
-                                    _("!!! Got:      %s\n" "!!! Expected: %s\n")
-                                    % (reason[1], reason[2]),
+                                    "!!! Got:      %s\n"
+                                    "!!! Expected: %s\n" % (reason[1], reason[2]),
                                     noiselevel=-1,
                                 )
-                                if reason[0] == _(
+                                if reason[0] == (
                                     "Insufficient data for checksum verification"
                                 ):
                                     return 0
@@ -1599,8 +1570,8 @@ async def async_fetch(
                                         os.path.basename(download_path),
                                     )
                                     writemsg_stdout(
-                                        _("Refetching... " "File renamed to '%s'\n\n")
-                                        % temp_filename,
+                                        "Refetching... "
+                                        "File renamed to '%s'\n\n" % temp_filename,
                                         noiselevel=-1,
                                     )
                             else:
@@ -1656,7 +1627,7 @@ async def async_fetch(
                     fetchcommand = mysettings.get(fetchcommand_var)
                     if fetchcommand is None:
                         writemsg_level(
-                            _(
+                            (
                                 "!!! %s is unset. It should "
                                 "have been defined in\n!!! %s/make.globals.\n"
                             )
@@ -1667,10 +1638,7 @@ async def async_fetch(
                         return 0
                 if "${FILE}" not in fetchcommand:
                     writemsg_level(
-                        _(
-                            "!!! %s does not contain the required ${FILE}"
-                            " parameter.\n"
-                        )
+                        ("!!! %s does not contain the required ${FILE}" " parameter.\n")
                         % fetchcommand_var,
                         level=logging.ERROR,
                         noiselevel=-1,
@@ -1684,7 +1652,7 @@ async def async_fetch(
                     resumecommand = mysettings.get(resumecommand_var)
                     if resumecommand is None:
                         writemsg_level(
-                            _(
+                            (
                                 "!!! %s is unset. It should "
                                 "have been defined in\n!!! %s/make.globals.\n"
                             )
@@ -1695,10 +1663,7 @@ async def async_fetch(
                         return 0
                 if "${FILE}" not in resumecommand:
                     writemsg_level(
-                        _(
-                            "!!! %s does not contain the required ${FILE}"
-                            " parameter.\n"
-                        )
+                        ("!!! %s does not contain the required ${FILE}" " parameter.\n")
                         % resumecommand_var,
                         level=logging.ERROR,
                         noiselevel=-1,
@@ -1707,11 +1672,9 @@ async def async_fetch(
 
                 if missing_file_param:
                     writemsg_level(
-                        _(
-                            "!!! Refer to the make.conf(5) man page for "
-                            "information about how to\n!!! correctly specify "
-                            "FETCHCOMMAND and RESUMECOMMAND.\n"
-                        ),
+                        "!!! Refer to the make.conf(5) man page for "
+                        "information about how to\n!!! correctly specify "
+                        "FETCHCOMMAND and RESUMECOMMAND.\n",
                         level=logging.ERROR,
                         noiselevel=-1,
                     )
@@ -1730,13 +1693,13 @@ async def async_fetch(
 
                         if mysize == 0:
                             writemsg(
-                                _("!!! File %s isn't fetched but unable to get it.\n")
+                                "!!! File %s isn't fetched but unable to get it.\n"
                                 % myfile,
                                 noiselevel=-1,
                             )
                         elif size is None or size > mysize:
                             writemsg(
-                                _(
+                                (
                                     "!!! File %s isn't fully fetched, but unable to complete it\n"
                                 )
                                 % myfile,
@@ -1744,7 +1707,7 @@ async def async_fetch(
                             )
                         else:
                             writemsg(
-                                _(
+                                (
                                     "!!! File %s is incorrect size, "
                                     "but unable to retry.\n"
                                 )
@@ -1767,7 +1730,7 @@ async def async_fetch(
                         else:
                             if distdir_writable and mystat.st_size < fetch_resume_size:
                                 writemsg(
-                                    _(
+                                    (
                                         ">>> Deleting distfile with size "
                                         "%d (smaller than "
                                         "PORTAGE_FETCH_RESU"
@@ -1784,14 +1747,14 @@ async def async_fetch(
                                 fetched = 0
                     if fetched == 1:
                         # resume mode:
-                        writemsg(_(">>> Resuming download...\n"))
+                        writemsg(">>> Resuming download...\n")
                         locfetch = resumecommand
                         command_var = resumecommand_var
                     else:
                         # normal mode:
                         locfetch = fetchcommand
                         command_var = fetchcommand_var
-                    writemsg_stdout(_(">>> Downloading '%s'\n") % _hide_url_passwd(loc))
+                    writemsg_stdout(f">>> Downloading '{_hide_url_passwd(loc)}'\n")
                     variables = {"URI": loc, "FILE": os.path.basename(download_path)}
 
                     try:
@@ -1835,8 +1798,7 @@ async def async_fetch(
                         except PortageException as e:
                             if not os.access(download_path, os.R_OK):
                                 writemsg(
-                                    _("!!! Failed to adjust permissions:" " %s\n")
-                                    % str(e),
+                                    f"!!! Failed to adjust permissions: {e!s}\n",
                                     noiselevel=-1,
                                 )
                             del e
@@ -1870,7 +1832,7 @@ async def async_fetch(
                                 # contains wget's -P option where it should
                                 # instead have -O.
                                 writemsg_level(
-                                    _(
+                                    (
                                         "!!! The command specified in the "
                                         "%s variable appears to have\n!!! "
                                         "created a directory instead of a "
@@ -1881,12 +1843,10 @@ async def async_fetch(
                                     noiselevel=-1,
                                 )
                                 writemsg_level(
-                                    _(
-                                        "!!! Refer to the make.conf(5) "
-                                        "man page for information about how "
-                                        "to\n!!! correctly specify "
-                                        "FETCHCOMMAND and RESUMECOMMAND.\n"
-                                    ),
+                                    "!!! Refer to the make.conf(5) "
+                                    "man page for information about how "
+                                    "to\n!!! correctly specify "
+                                    "FETCHCOMMAND and RESUMECOMMAND.\n",
                                     level=logging.ERROR,
                                     noiselevel=-1,
                                 )
@@ -1927,9 +1887,7 @@ async def async_fetch(
                                             try:
                                                 os.unlink(download_path)
                                                 writemsg(
-                                                    _(
-                                                        ">>> Deleting invalid distfile. (Improper 404 redirect from server.)\n"
-                                                    )
+                                                    ">>> Deleting invalid distfile. (Improper 404 redirect from server.)\n"
                                                 )
                                                 fetched = 0
                                                 continue
@@ -1950,19 +1908,18 @@ async def async_fetch(
                                 verified_ok, reason = verify_all(download_path, digests)
                                 if not verified_ok:
                                     writemsg(
-                                        _("!!! Fetched file: %s VERIFY FAILED!\n")
-                                        % myfile,
+                                        f"!!! Fetched file: {myfile} VERIFY FAILED!\n",
                                         noiselevel=-1,
                                     )
                                     writemsg(
-                                        _("!!! Reason: %s\n") % reason[0], noiselevel=-1
+                                        f"!!! Reason: {reason[0]}\n", noiselevel=-1
                                     )
                                     writemsg(
-                                        _("!!! Got:      %s\n!!! Expected: %s\n")
+                                        "!!! Got:      %s\n!!! Expected: %s\n"
                                         % (reason[1], reason[2]),
                                         noiselevel=-1,
                                     )
-                                    if reason[0] == _(
+                                    if reason[0] == (
                                         "Insufficient data for checksum verification"
                                     ):
                                         return 0
@@ -1973,7 +1930,7 @@ async def async_fetch(
                                             os.path.basename(download_path),
                                         )
                                         writemsg_stdout(
-                                            _(
+                                            (
                                                 "Refetching... "
                                                 "File renamed to '%s'\n\n"
                                             )
@@ -2025,7 +1982,7 @@ async def async_fetch(
                             break
                         elif mydigests is not None:
                             writemsg(
-                                _("No digest file available and download failed.\n\n"),
+                                "No digest file available and download failed.\n\n",
                                 noiselevel=-1,
                             )
         finally:
@@ -2038,7 +1995,7 @@ async def async_fetch(
         if fetched != 2:
             if restrict_fetch and not restrict_fetch_msg:
                 restrict_fetch_msg = True
-                msg = _(
+                msg = (
                     "\n!!! %s/%s"
                     " has fetch restriction turned on.\n"
                     "!!! This probably means that this "
@@ -2051,12 +2008,12 @@ async def async_fetch(
                 pass
             elif not filedict[myfile]:
                 writemsg(
-                    _("Warning: No mirrors available for file" " '%s'\n") % (myfile),
+                    f"Warning: No mirrors available for file '{myfile}'\n",
                     noiselevel=-1,
                 )
             else:
                 writemsg(
-                    _("!!! Couldn't download '%s'. Aborting.\n") % myfile, noiselevel=-1
+                    f"!!! Couldn't download '{myfile}'. Aborting.\n", noiselevel=-1
                 )
 
             if listonly or fetchonly:

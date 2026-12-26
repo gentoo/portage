@@ -7,7 +7,6 @@ import os
 import time
 
 from portage.exception import PortageException
-from portage.localization import _
 from portage.output import EOutput
 from portage.util import grabfile, writemsg_level
 
@@ -97,7 +96,7 @@ def old_tree_timestamp_warn(portdir, settings):
             out.ewarn(f"Last emerge --sync was {whenago(unixtime - lastsync)} ago.")
         else:
             out.ewarn(
-                _("Last emerge --sync was %s.")
+                "Last emerge --sync was %s."
                 % time.strftime("%c", time.localtime(lastsync))
             )
         return True

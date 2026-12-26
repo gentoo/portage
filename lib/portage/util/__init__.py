@@ -13,7 +13,6 @@ from portage.exception import (
     PortageException,
     ReadOnlyFileSystem,
 )
-from portage.localization import _
 from portage.proxy.objectproxy import ObjectProxy
 
 __all__ = [
@@ -379,13 +378,13 @@ def stack_lists(
             if len(tokens) > 3:
                 selected = [tokens.pop(), tokens.pop(), tokens.pop()]
                 writemsg(
-                    _("--- Unmatched removal atoms in %s: %s and %s more\n")
+                    "--- Unmatched removal atoms in %s: %s and %s more\n"
                     % (source_file, ", ".join(selected), len(tokens)),
                     noiselevel=-1,
                 )
             else:
                 writemsg(
-                    _("--- Unmatched removal atom(s) in %s: %s\n")
+                    "--- Unmatched removal atom(s) in %s: %s\n"
                     % (source_file, ", ".join(tokens)),
                     noiselevel=-1,
                 )
@@ -480,7 +479,7 @@ def read_corresponding_eapi_file(filename, default="0"):
             eapi = lines[0].rstrip("\n")
         else:
             writemsg(
-                _("--- Invalid 'eapi' file (doesn't contain exactly one line): %s\n")
+                "--- Invalid 'eapi' file (doesn't contain exactly one line): %s\n"
                 % (eapi_file),
                 noiselevel=-1,
             )
@@ -540,13 +539,11 @@ def grabdict_package(
                     eapi=eapi,
                 )
             except InvalidAtom as e:
-                writemsg(
-                    _("--- Invalid atom in %s: %s\n") % (filename, e), noiselevel=-1
-                )
+                writemsg(f"--- Invalid atom in {filename}: {e}\n", noiselevel=-1)
             else:
                 if not allow_use and k.use:
                     writemsg(
-                        _("--- Atom is not allowed to have USE flag(s) in %s: %s\n")
+                        "--- Atom is not allowed to have USE flag(s) in %s: %s\n"
                         % (filename, k),
                         noiselevel=-1,
                     )
@@ -603,9 +600,7 @@ def grabfile_package(
                 eapi=eapi,
             )
         except InvalidAtom as e:
-            writemsg(
-                _("--- Invalid atom in %s: %s\n") % (source_file, e), noiselevel=-1
-            )
+            writemsg(f"--- Invalid atom in {source_file}: {e}\n", noiselevel=-1)
         else:
             if pkg_orig == str(pkg):
                 # normal atom, so return as Atom instance
@@ -729,9 +724,9 @@ class _getconfig_shlex(shlex.shlex):
 
             msg = self.error_leader()
             if e.errno == errno.ENOTDIR:
-                msg += _("%s: Not a directory") % newfile
+                msg += f"{newfile}: Not a directory"
             else:
-                msg += _("%s: No such file or directory") % newfile
+                msg += f"{newfile}: No such file or directory"
 
             if self.__portage_tolerant:
                 writemsg(f"{msg}\n", noiselevel=-1)
@@ -808,7 +803,7 @@ def getconfig(
         writemsg(
             (
                 "!!! "
-                + _(
+                + (
                     "Please use dos2unix to convert line endings "
                     + "in config file: '%s'"
                 )
@@ -841,7 +836,7 @@ def getconfig(
 
             equ = lex.get_token()
             if not equ:
-                msg = lex.error_leader() + _("Unexpected EOF")
+                msg = lex.error_leader() + "Unexpected EOF"
                 if not tolerant:
                     raise ParseError(msg)
                 else:
@@ -849,7 +844,7 @@ def getconfig(
                     return mykeys
 
             elif equ != "=":
-                msg = lex.error_leader() + _("Invalid token '%s' (not '=')") % (equ,)
+                msg = lex.error_leader() + f"Invalid token '{equ}' (not '=')"
                 if not tolerant:
                     raise ParseError(msg)
                 else:
@@ -858,7 +853,7 @@ def getconfig(
 
             val = lex.get_token()
             if val is None:
-                msg = lex.error_leader() + _(
+                msg = lex.error_leader() + (
                     "Unexpected end of config file: variable '%s'"
                 ) % (key,)
                 if not tolerant:
@@ -868,7 +863,7 @@ def getconfig(
                     return mykeys
 
             if _invalid_var_name_re.search(key) is not None:
-                msg = lex.error_leader() + _("Invalid variable name '%s'") % (key,)
+                msg = lex.error_leader() + f"Invalid variable name '{key}'"
                 if not tolerant:
                     raise ParseError(msg)
                 writemsg(f"{msg}\n", noiselevel=-1)
@@ -1280,9 +1275,9 @@ def apply_recursive_permissions(
         # go unnoticed.  Callers can pass in a quiet instance.
         def onerror(e):
             if isinstance(e, OperationNotPermitted):
-                writemsg(_("Operation Not Permitted: %s\n") % str(e), noiselevel=-1)
+                writemsg(f"Operation Not Permitted: {e!s}\n", noiselevel=-1)
             elif isinstance(e, FileNotFound):
-                writemsg(_("File Not Found: '%s'\n") % str(e), noiselevel=-1)
+                writemsg(f"File Not Found: '{e!s}'\n", noiselevel=-1)
             else:
                 raise
 

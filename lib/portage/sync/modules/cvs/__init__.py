@@ -5,7 +5,6 @@ doc = """CVS plug-in module for portage.
 Performs a cvs up on repositories."""
 __doc__ = doc[:]
 
-from portage.localization import _
 from portage.sync.config_checks import CheckSyncConfig
 from portage.util import writemsg_level
 
@@ -19,7 +18,7 @@ class CheckCVSConfig(CheckSyncConfig):
         if self.repo.module_specific_options.get("sync-cvs-repo") is None:
             writemsg_level(
                 "!!! %s\n"
-                % _(
+                % (
                     "Repository '%s' has sync-type=cvs, but is missing sync-cvs-repo attribute"
                 )
                 % self.repo.name,

@@ -6,7 +6,6 @@ import socket
 
 import portage.mail
 from portage.exception import PortageException
-from portage.localization import _
 from portage.util import writemsg
 
 
@@ -23,17 +22,17 @@ def process(mysettings, key, logentries, fulltext):
     mysubject = mysubject.replace("${HOST}", socket.getfqdn())
 
     # look at the phases listed in our logentries to figure out what action was performed
-    action = _("merged")
+    action = "merged"
     for phase in logentries:
         # if we found a *rm phase assume that the package was unmerged
         if phase in ["postrm", "prerm"]:
-            action = _("unmerged")
+            action = "unmerged"
     # if we think that the package was unmerged, make sure there was no unexpected
     # phase recorded to avoid misinformation
-    if action == _("unmerged"):
+    if action == "unmerged":
         for phase in logentries:
             if phase not in ["postrm", "prerm", "other"]:
-                action = _("unknown")
+                action = "unknown"
 
     mysubject = mysubject.replace("${ACTION}", action)
 

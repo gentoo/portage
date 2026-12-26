@@ -13,7 +13,6 @@ import threading
 
 import portage
 from portage.const import HASHING_BLOCKSIZE
-from portage.localization import _
 
 # Summary of all available hashes and their implementations,
 # most preferred first. Please keep this in sync with logic below.
@@ -398,7 +397,7 @@ def verify_all(filename, mydict, strict=0):
         mysize = os.stat(filename)[stat.ST_SIZE]
         if mydict.get("size") is not None and mydict["size"] != mysize:
             return False, (
-                _("Filesize does not match recorded size"),
+                "Filesize does not match recorded size",
                 mysize,
                 mydict["size"],
             )
@@ -420,7 +419,7 @@ def verify_all(filename, mydict, strict=0):
         got = list(got)
         got.sort()
         got = " ".join(got)
-        return False, (_("Insufficient data for checksum verification"), got, expected)
+        return False, ("Insufficient data for checksum verification", got, expected)
 
     mychecksums = perform_multiple_checksums(filename, verifiable_hash_types)
 

@@ -6,7 +6,6 @@ import os
 
 import portage
 from portage.exception import FileNotFound, PermissionDenied, PortagePackageException
-from portage.localization import _
 from portage.util._async.ForkProcess import ForkProcess
 
 
@@ -40,7 +39,7 @@ class ManifestProcess(ForkProcess):
             mf.create(assumeDistHashesAlways=True)
         except FileNotFound as e:
             portage.writemsg(
-                _("!!! File %s doesn't exist, can't update " "Manifest\n") % e,
+                f"!!! File {e} doesn't exist, can't update Manifest\n",
                 noiselevel=-1,
             )
             return 1
@@ -53,7 +52,7 @@ class ManifestProcess(ForkProcess):
             modified = mf.write(sign=False)
         except PermissionDenied as e:
             portage.writemsg(
-                f"!!! {_('Permission Denied')}: {e}\n",
+                f"!!! Permission Denied: {e}\n",
                 noiselevel=-1,
             )
             return 1

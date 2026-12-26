@@ -54,7 +54,6 @@ from portage.exception import (
     PortagePackageException,
     UnsupportedAPIException,
 )
-from portage.localization import _
 import portage.util
 from portage.util._eventloop.global_event_loop import global_event_loop
 from _emerge.actions import apply_priorities
@@ -300,7 +299,7 @@ def main():
         tmpsettings["EBUILD_FORCE_TEST"] = "1"
         tmpsettings.backup_changes("EBUILD_FORCE_TEST")
         tmpsettings.features.add("test")
-        portage.writemsg(_("Forcing test.\n"), noiselevel=-1)
+        portage.writemsg("Forcing test.\n", noiselevel=-1)
 
     tmpsettings.features.discard("fail-clean")
 
