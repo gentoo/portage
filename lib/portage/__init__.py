@@ -32,78 +32,100 @@ except ImportError as e:
     raise
 
 try:
-    import portage.proxy.lazyimport
-    from portage import proxy
+    import importlib
 
-    proxy.lazyimport.lazyimport(
-        globals(),
-        "portage.cache.cache_errors:CacheError",
-        "portage.checksum",
-        "portage.checksum:perform_checksum,perform_md5",
-        "portage.data",
-        "portage.data:lchown,ostype,portage_gid,portage_uid,secpass,"
-        + "uid,userland,userpriv_groups,wheelgid",
-        "portage.dbapi",
-        "portage.dbapi.bintree:bindbapi,binarytree",
-        "portage.dbapi.cpv_expand:cpv_expand",
-        "portage.dbapi.dep_expand:dep_expand",
-        "portage.dbapi.porttree:close_portdbapi_caches,FetchlistDict,"
-        + "portagetree,portdbapi",
-        "portage.dbapi.vartree:dblink,merge,unmerge,vardbapi,vartree",
-        "portage.dbapi.virtual:fakedbapi",
-        "portage.debug",
-        "portage.dep",
-        "portage.dep:best_match_to_list,dep_getcpv,dep_getkey,"
-        + "flatten,get_operator,isjustname,isspecific,isvalidatom,"
-        + "match_from_list,match_to_list",
-        "portage.dep.dep_check:dep_check,dep_eval,dep_wordreduce,dep_zapdeps",
-        "portage.eclass_cache",
-        "portage.elog",
-        "portage.exception",
-        "portage.getbinpkg",
-        "portage.locks",
-        "portage.locks:lockdir,lockfile,unlockdir,unlockfile",
-        "portage.mail",
-        "portage.manifest:Manifest",
-        "portage.output",
-        "portage.output:bold,colorize",
-        "portage.package.ebuild.doebuild:doebuild,"
-        + "doebuild_environment,spawn,spawnebuild",
-        "portage.package.ebuild.config:best_from_dict,check_config_instance,config",
-        "portage.package.ebuild.deprecated_profile_check:deprecated_profile_check",
-        "portage.package.ebuild.digestcheck:digestcheck",
-        "portage.package.ebuild.digestgen:digestgen",
-        "portage.package.ebuild.fetch:fetch",
-        "portage.package.ebuild.getmaskingreason:getmaskingreason",
-        "portage.package.ebuild.getmaskingstatus:getmaskingstatus",
-        "portage.package.ebuild.prepare_build_dirs:prepare_build_dirs",
-        "portage.process",
-        "portage.process:atexit_register,run_exitfuncs",
-        "portage.update:dep_transform,grab_updates,"
-        + "parse_updates,update_config_files,update_dbentries,"
-        + "update_dbentry",
-        "portage.util",
-        "portage.util:atomic_ofstream,apply_secpass_permissions,"
-        + "apply_recursive_permissions,dump_traceback,getconfig,"
-        + "grabdict,grabdict_package,grabfile,grabfile_package,"
-        + "map_dictlist_vals,new_protect_filename,normalize_path,"
-        + "stack_dictlist,stack_dicts,"
-        + "stack_lists,unique_array,varexpand,writedict,writemsg,"
-        + "writemsg_stdout,write_atomic",
-        "portage.util.digraph:digraph",
-        "portage.util.env_update:env_update",
-        "portage.util.ExtractKernelVersion:ExtractKernelVersion",
-        "portage.util.listdir:cacheddir,listdir",
-        "portage.util.movefile:movefile",
-        "portage.util.mtimedb:MtimeDB",
-        "portage.versions",
-        "portage.versions:best,catpkgsplit,catsplit,cpv_getkey,"
-        + "cpv_getkey@getCPFromCPV,endversion_keys,"
-        + "suffix_value@endversion,pkgcmp,pkgsplit,vercmp,ververify",
-        "portage.xpak",
-        "portage.gpkg",
-        "time",
-    )
+    from portage.proxy.objectproxy import ObjectProxy
+
+    # __getattr__() below imports these the first time something uses them, which
+    # keeps "import portage" cheap and avoids import cycles. It doesn't get called
+    # for bare names in this file, so import those where they're used.
+    _lazy_modules = {
+        "checksum",
+        "data",
+        "dbapi",
+        "debug",
+        "dep",
+        "eclass_cache",
+        "elog",
+        "exception",
+        "getbinpkg",
+        "gpkg",
+        "locks",
+        "mail",
+        "output",
+        "process",
+        "util",
+        "versions",
+        "xpak",
+    }
+
+    _lazy_attrs = {
+        name: (module, name)
+        for module, names in {
+            "portage.cache.cache_errors": "CacheError",
+            "portage.checksum": "perform_checksum perform_md5",
+            "portage.data": (
+                "lchown ostype portage_gid portage_uid secpass uid userland "
+                "userpriv_groups wheelgid"
+            ),
+            "portage.dbapi.bintree": "binarytree bindbapi",
+            "portage.dbapi.cpv_expand": "cpv_expand",
+            "portage.dbapi.dep_expand": "dep_expand",
+            "portage.dbapi.porttree": (
+                "close_portdbapi_caches FetchlistDict portagetree portdbapi"
+            ),
+            "portage.dbapi.vartree": "dblink merge unmerge vardbapi vartree",
+            "portage.dbapi.virtual": "fakedbapi",
+            "portage.dep": (
+                "best_match_to_list dep_getcpv dep_getkey get_operator isjustname "
+                "isspecific isvalidatom match_from_list match_to_list"
+            ),
+            "portage.dep.dep_check": "dep_check dep_eval dep_wordreduce dep_zapdeps",
+            "portage.locks": "lockdir lockfile unlockdir unlockfile",
+            "portage.manifest": "Manifest",
+            "portage.output": "bold colorize",
+            "portage.package.ebuild.config": (
+                "best_from_dict check_config_instance config"
+            ),
+            "portage.package.ebuild.deprecated_profile_check": (
+                "deprecated_profile_check"
+            ),
+            "portage.package.ebuild.digestcheck": "digestcheck",
+            "portage.package.ebuild.digestgen": "digestgen",
+            "portage.package.ebuild.doebuild": (
+                "doebuild doebuild_environment spawn spawnebuild"
+            ),
+            "portage.package.ebuild.fetch": "fetch",
+            "portage.package.ebuild.getmaskingreason": "getmaskingreason",
+            "portage.package.ebuild.getmaskingstatus": "getmaskingstatus",
+            "portage.package.ebuild.prepare_build_dirs": "prepare_build_dirs",
+            "portage.process": "atexit_register run_exitfuncs",
+            "portage.update": (
+                "dep_transform grab_updates parse_updates update_config_files "
+                "update_dbentries update_dbentry"
+            ),
+            "portage.util": (
+                "apply_recursive_permissions apply_secpass_permissions "
+                "atomic_ofstream dump_traceback getconfig grabdict grabdict_package "
+                "grabfile grabfile_package map_dictlist_vals new_protect_filename "
+                "normalize_path stack_dictlist stack_dicts stack_lists unique_array "
+                "varexpand write_atomic writedict writemsg writemsg_stdout"
+            ),
+            "portage.util.ExtractKernelVersion": "ExtractKernelVersion",
+            "portage.util.digraph": "digraph",
+            "portage.util.env_update": "env_update",
+            "portage.util.listdir": "cacheddir listdir",
+            "portage.util.movefile": "movefile",
+            "portage.util.mtimedb": "MtimeDB",
+            "portage.versions": (
+                "best catpkgsplit catsplit cpv_getkey endversion_keys pkgcmp "
+                "pkgsplit vercmp ververify"
+            ),
+        }.items()
+        for name in names.split()
+    }
+    _lazy_attrs["getCPFromCPV"] = ("portage.versions", "cpv_getkey")
+    _lazy_attrs["endversion"] = ("portage.versions", "suffix_value")
 
     from collections import OrderedDict
 
@@ -163,6 +185,23 @@ except ImportError as e:
     raise
 
 import os
+
+
+def __getattr__(name):
+    if name in _lazy_modules:
+        value = importlib.import_module(f"portage.{name}")
+    elif name in _lazy_attrs:
+        module, attr = _lazy_attrs[name]
+        value = getattr(importlib.import_module(module), attr)
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted({*globals(), *_lazy_modules, *_lazy_attrs})
+
 
 # Deprecated: retained for third-party compatibility.
 _encodings = {
@@ -419,6 +458,8 @@ def _parse_eapi_ebuild_head(f):
 
 def _movefile(src, dest, **kwargs):
     """Calls movefile and raises a PortageException if an error occurs."""
+    from portage.util.movefile import movefile
+
     if movefile(src, dest, **kwargs) is None:
         raise portage.exception.PortageException(f"mv '{src}' '{dest}'")
 
@@ -475,6 +516,11 @@ def create_trees(
     )
     sysroot = os.fsdecode(sysroot) if isinstance(sysroot, bytes) else sysroot
     eprefix = os.fsdecode(eprefix) if isinstance(eprefix, bytes) else eprefix
+
+    from portage.dbapi.bintree import binarytree
+    from portage.dbapi.porttree import portagetree
+    from portage.dbapi.vartree import vartree
+    from portage.package.ebuild.config import config
 
     if trees is None:
         trees = _trees_dict()
@@ -558,7 +604,7 @@ def create_trees(
 
 if installation.TYPE == installation.TYPES.SOURCE:
 
-    class _LazyVersion(proxy.objectproxy.ObjectProxy):
+    class _LazyVersion(ObjectProxy):
         def _get_target(self):
             global VERSION
             if VERSION is not self:
@@ -626,11 +672,11 @@ def _reset_legacy_globals():
         globals()[k] = _LegacyGlobalProxy(k)
 
 
-class _LegacyGlobalProxy(proxy.objectproxy.ObjectProxy):
+class _LegacyGlobalProxy(ObjectProxy):
     __slots__ = ("_name",)
 
     def __init__(self, name):
-        proxy.objectproxy.ObjectProxy.__init__(self)
+        ObjectProxy.__init__(self)
         object.__setattr__(self, "_name", name)
 
     def _get_target(self):

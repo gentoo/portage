@@ -22,7 +22,6 @@ class LazyImportPortageBaselineTestCase(TestCase):
             "portage.installation",
             "portage.localization",
             "portage.proxy",
-            "portage.proxy.lazyimport",
             "portage.proxy.objectproxy",
             "portage._selinux",
         ]
