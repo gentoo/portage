@@ -212,7 +212,7 @@ Releases
 0. Before starting: CI MUST BE GREEN!
 
 1. Repository mangling:
-        - Set VERSION=
+	- Set VERSION=
 	- Collect the news fragments into NEWS (requires dev-python/towncrier):
 	  towncrier build --yes --version ${VERSION}
 	  This also removes the fragments with git rm. Review the new NEWS
