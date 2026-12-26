@@ -11,7 +11,6 @@ from portage.tests import TestCase
 from portage.util._async.AsyncFunction import AsyncFunction
 from portage.util.futures import asyncio
 from portage.util.futures._asyncio.streams import _writer
-from portage.util.futures.unix_events import _set_nonblocking
 
 
 class AsyncFunctionTestCase(TestCase):
@@ -48,7 +47,7 @@ class AsyncFunctionTestCase(TestCase):
             os.dup2(stdin_backup, portage._get_stdin().fileno())
             os.close(stdin_backup)
 
-        _set_nonblocking(pw.fileno())
+        os.set_blocking(pw.fileno(), False)
         with open(pw.fileno(), mode="wb", buffering=0, closefd=False) as pipe_write:
             await _writer(pipe_write, test_string.encode("utf_8"))
         pw.close()

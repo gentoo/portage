@@ -590,7 +590,6 @@ class EbuildPhase(CompositeTask):
 
     async def _elog(self, elog_funcname, lines, background=None):
         from portage.elog import messages as elog_messages
-        from portage.util.futures.unix_events import _set_nonblocking
 
         if background is None:
             background = self.background
@@ -624,7 +623,7 @@ class EbuildPhase(CompositeTask):
                         scheduler=self.scheduler,
                     )
                     build_logger.start()
-                    _set_nonblocking(build_logger.stdin.fileno())
+                    os.set_blocking(build_logger.stdin.fileno(), False)
                     log_file = build_logger.stdin
 
                 await self.scheduler.async_output(

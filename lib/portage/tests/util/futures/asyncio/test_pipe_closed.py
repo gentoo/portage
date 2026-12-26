@@ -10,9 +10,6 @@ import tempfile
 
 from portage.tests import TestCase
 from portage.util.futures import asyncio
-from portage.util.futures.unix_events import (
-    _set_nonblocking,
-)
 
 
 class _PipeClosedTestCase:
@@ -95,7 +92,7 @@ class WriterPipeClosedTestCase(_PipeClosedTestCase, TestCase):
                     writer_callback.called.set_result(None)
 
             writer_callback.called = loop.create_future()
-            _set_nonblocking(write_end.fileno())
+            os.set_blocking(write_end.fileno(), False)
             loop.add_writer(write_end.fileno(), writer_callback)
 
             # With pypy we've seen intermittent spurious writer callbacks
