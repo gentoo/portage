@@ -1,4 +1,4 @@
-# Copyright 1999-2020 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import array
@@ -17,9 +17,8 @@ class AbstractPollTask(AsynchronousTask):
 
     def _read_array(self, f):
         """
-        NOTE: array.fromfile() is used here only for testing purposes,
-        because it has bugs in all known versions of Python (including
-        Python 2.7 and Python 3.2). See PipeReaderArrayTestCase.
+        NOTE: array.fromfile() is used here only for testing purposes.
+        See PipeReaderArrayTestCase.
 
         A benchmark that copies bytes from /dev/zero to /dev/null shows
         that arrays give a 15% performance improvement for Python 2.7.14.
@@ -31,9 +30,9 @@ class AbstractPollTask(AsynchronousTask):
         except EOFError:
             pass
         except TypeError:
-            # Python 3.2:
-            # TypeError: read() didn't return bytes
-            pass
+            # read() on a non-blocking file returns None for EAGAIN, and
+            # array.fromfile() reports that as "read() didn't return bytes".
+            buf = None
         except OSError as e:
             # EIO happens with pty on Linux after the
             # slave end of the pty has been closed.
@@ -67,9 +66,8 @@ class AbstractPollTask(AsynchronousTask):
         @rtype: bytes or None
         @return: A string of bytes, or None
         """
-        # NOTE: array.fromfile() is no longer used here because it has
-        # bugs in all known versions of Python (including Python 2.7
-        # and Python 3.2).
+        # NOTE: os.read() is used here instead of array.fromfile(), which
+        # is slower on Python 3. See _read_array().
         buf = None
         try:
             buf = os.read(fd, self._bufsize)
