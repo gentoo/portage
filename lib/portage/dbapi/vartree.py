@@ -789,7 +789,7 @@ class vardbapi(dbapi):
         return list(self._iter_cpv_all())
 
     def _iter_cpv_all(self, use_cache=None, sort=False):
-        from portage import listdir
+        from portage.util.listdir import listdir
         from portage.versions import _pkg_str
 
         basepath = os.path.join(self._eroot, VDB_PATH) + os.path.sep

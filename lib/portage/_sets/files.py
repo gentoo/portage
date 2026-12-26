@@ -6,14 +6,15 @@ import os
 import re
 from itertools import chain
 
-from portage import cpv_getkey, portage_gid
 from portage._sets import SETPREFIX, SetConfigError, get_boolean
 from portage._sets.base import EditablePackageSet, PackageSet
 from portage.const import USER_CONFIG_PATH, VCS_DIRS, WORLD_FILE, WORLD_SETS_FILE
+from portage.data import portage_gid
 from portage.env.loaders import ItemFileLoader, KeyListFileLoader
 from portage.env.validators import ValidAtomValidator
 from portage.locks import lockfile, unlockfile
 from portage.util import ensure_dirs, grabfile, normalize_path, write_atomic
+from portage.versions import cpv_getkey
 
 __all__ = [
     "ConfigFileSet",

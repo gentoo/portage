@@ -4,7 +4,7 @@
 import os
 
 import portage
-from portage import digraph
+from portage.util.digraph import digraph
 from portage._sets.base import InternalPackageSet
 from portage.dep import Atom
 

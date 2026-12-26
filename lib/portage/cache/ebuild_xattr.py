@@ -7,10 +7,9 @@ __all__ = ["database"]
 import errno
 import os
 
-from portage import cpv_getkey
 from portage.cache import fs_template
 from portage.util._xattr import xattr
-from portage.versions import catsplit
+from portage.versions import catsplit, cpv_getkey
 
 
 class NoValueException(Exception):
