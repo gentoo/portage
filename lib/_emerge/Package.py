@@ -17,7 +17,11 @@ from portage.dep import (
     use_reduce,
 )
 from portage.dep.soname.parse import parse_soname_deps
-from portage.eapi import _get_eapi_attrs
+from portage.eapi import (
+    _get_eapi_attrs,
+    eapi_iuse_runtime_enabled,
+    eapi_masked_use_enabled,
+)
 from portage.exception import InvalidData, InvalidDependString
 from portage.util import split_interned
 from portage.versions import _pkg_str, _unknown_repo
@@ -60,6 +64,7 @@ class Package(Task):
         "cpv_split",
         "inherited",
         "iuse",
+        "iuse_runtime",
         "mtime",
         "pf",
         "remote",
@@ -94,6 +99,7 @@ class Package(Task):
         "IDEPEND",
         "INHERITED",
         "IUSE",
+        "IUSE_RUNTIME",
         "KEYWORDS",
         "LICENSE",
         "MASKED_USE",
@@ -117,6 +123,15 @@ class Package(Task):
     _buildtime_keys = ("BDEPEND", "DEPEND")
     _runtime_keys = ("IDEPEND", "PDEPEND", "RDEPEND")
     _use_conditional_misc_keys = ("LICENSE", "PROPERTIES", "RESTRICT")
+    # Keys whose USE conditionals are evaluated when the package is built,
+    # so they must not refer to IUSE_RUNTIME flags.
+    _iuse_runtime_forbidden_keys = (
+        "BDEPEND",
+        "DEPEND",
+        "IDEPEND",
+        "LICENSE",
+        "SRC_URI",
+    )
     UNKNOWN_REPO = _unknown_repo
 
     def __init__(self, **kwargs):
@@ -167,6 +182,17 @@ class Package(Task):
         self.iuse = self._iuse(
             self, split_interned(self._metadata["IUSE"]), implicit_match, self.eapi
         )
+
+        # Runtime-switchable USE flags (GLEP 62). Flags missing from IUSE are
+        # ignored, as is the whole list where IUSE_RUNTIME is not enabled.
+        if eapi_iuse_runtime_enabled(self.eapi, self.root_config.settings.features):
+            self.iuse_runtime = _intern_frozenset(
+                x
+                for x in split_interned(self._metadata.get("IUSE_RUNTIME") or "")
+                if x in self.iuse.all
+            )
+        else:
+            self.iuse_runtime = frozenset()
 
         if (self.iuse.enabled or self.iuse.disabled) and not eapi_attrs.iuse_defaults:
             if not self.installed:
@@ -333,6 +359,30 @@ class Package(Task):
 
         return tuple(elements)
 
+    def _conditional_flags(self, k):
+        """
+        Return the flags that the USE conditionals of metadata key k refer
+        to, including conditional USE dependencies of atoms.
+        """
+        flags = set()
+
+        def is_valid_flag(flag):
+            flags.add(flag)
+            return True
+
+        try:
+            use_reduce(
+                self._metadata.get(k) or "",
+                eapi=self.eapi,
+                matchall=True,
+                is_valid_flag=is_valid_flag,
+                token_class=Atom if k in self._dep_keys else None,
+            )
+        except InvalidDependString:
+            # Reported by the syntax checks.
+            pass
+        return flags
+
     def _validate_deps(self):
         """
         Validate deps. This does not trigger USE calculation since that
@@ -394,6 +444,28 @@ class Package(Task):
             except InvalidDependString as e:
                 self._metadata_exception(k, e)
 
+        k = "IUSE_RUNTIME"
+        v = self._metadata.get(k)
+        if (
+            v
+            and not self.built
+            and eapi_iuse_runtime_enabled(eapi, self.root_config.settings.features)
+        ):
+            iuse_runtime = v.split()
+            missing_iuse = sorted(x for x in iuse_runtime if x not in self.iuse.all)
+            if missing_iuse:
+                self._invalid_metadata(
+                    k + ".invalid",
+                    f"{k}: flags missing from IUSE: {' '.join(missing_iuse)}",
+                )
+            for dep_key in self._iuse_runtime_forbidden_keys:
+                flags = self._conditional_flags(dep_key).intersection(iuse_runtime)
+                if flags:
+                    self._invalid_metadata(
+                        k + ".invalid",
+                        f"{k}: flags used in {dep_key}: {' '.join(sorted(flags))}",
+                    )
+
         k = "REQUIRED_USE"
         v = self._metadata.get(k)
         if v and not self.built:
@@ -410,23 +482,21 @@ class Package(Task):
 
         k = "MASKED_USE"
         v = self._metadata.get(k)
-        if v and not self.built:
-            if not _get_eapi_attrs(eapi).masked_use:
-                self._invalid_metadata(
-                    "EAPI.incompatible",
-                    f"MASKED_USE set, but EAPI='{eapi}' doesn't allow it",
+        if (
+            v
+            and not self.built
+            and eapi_masked_use_enabled(eapi, self.root_config.settings.features)
+        ):
+            try:
+                get_masked_use(
+                    v,
+                    (),
+                    is_valid_flag=self.iuse.is_valid_flag,
+                    eapi=eapi,
+                    matchall=True,
                 )
-            else:
-                try:
-                    get_masked_use(
-                        v,
-                        (),
-                        is_valid_flag=self.iuse.is_valid_flag,
-                        eapi=eapi,
-                        matchall=True,
-                    )
-                except InvalidDependString as e:
-                    self._invalid_metadata(k + ".syntax", f"{k}: {e}")
+            except InvalidDependString as e:
+                self._invalid_metadata(k + ".syntax", f"{k}: {e}")
 
         k = "SRC_URI"
         v = self._metadata.get(k)
@@ -456,13 +526,13 @@ class Package(Task):
             except InvalidData as e:
                 self._invalid_metadata(k + ".syntax", f"{k}: {e}")
 
-    def copy(self, operation=None):
+    def copy(self, operation=None, metadata=None):
         return Package(
             built=self.built,
             cpv=self.cpv,
             depth=self.depth,
             installed=self.installed,
-            metadata=self._raw_metadata,
+            metadata=self._raw_metadata if metadata is None else metadata,
             onlydeps=self.onlydeps,
             operation=operation or self.operation,
             root_config=self.root_config,
@@ -946,6 +1016,39 @@ class Package(Task):
         else:
             pkg = self
         return pkg
+
+    def with_runtime_use(self):
+        """
+        Return a Package instance whose IUSE_RUNTIME flags take their
+        values from the current configuration, instead of the values that
+        the package was built with. The current instance is returned if it
+        is not built or if those flags are unchanged. The depgraph checks
+        the result against REQUIRED_USE.
+        @rtype: Package
+        """
+        if not (self.built and self.iuse_runtime):
+            return self
+        config_use = frozenset(self._get_pkgsettings()["PORTAGE_USE"].split())
+        use = self.use.enabled.difference(self.iuse_runtime).union(
+            config_use.intersection(self.iuse_runtime)
+        )
+        if use == self.use.enabled:
+            return self
+        # Unlike with_use(), store the flags in the raw metadata, which is
+        # what copies of the instance and _depgraph_fork carry over.
+        return self.copy(
+            metadata=dict(self._raw_metadata.items(), USE=" ".join(sorted(use)))
+        )
+
+    def apply_runtime_use(self, use):
+        """
+        Return the flags in use as a USE string, with the values of the
+        IUSE_RUNTIME flags taken from this instance.
+        @rtype: str
+        """
+        use = {x for x in use if x not in self.iuse_runtime}
+        use.update(self.use.enabled.intersection(self.iuse_runtime))
+        return " ".join(sorted(use))
 
 
 _all_metadata_keys = frozenset(set(portage.auxdbkeys).union(Package.metadata_keys))

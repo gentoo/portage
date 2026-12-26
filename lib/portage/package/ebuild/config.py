@@ -50,6 +50,7 @@ from portage.eapi import (
     eapi_exports_AA,
     eapi_exports_merge_type,
     eapi_exports_replace_vars,
+    eapi_masked_use_enabled,
     eapi_supports_prefix,
 )
 from portage.env.loaders import KeyValuePairFileLoader
@@ -176,6 +177,7 @@ class config:
         "IDEPEND",
         "INHERITED",
         "IUSE",
+        "IUSE_RUNTIME",
         "REQUIRED_USE",
         "KEYWORDS",
         "LICENSE",
@@ -1872,6 +1874,8 @@ class config:
         previous_iuse = pkg_configdict.get("IUSE")
         previous_iuse_effective = pkg_configdict.get("IUSE_EFFECTIVE")
         previous_masked_use = pkg_configdict.get("MASKED_USE", "")
+        if not eapi_masked_use_enabled(pkg_configdict.get("EAPI"), self.features):
+            previous_masked_use = ""
         previous_built_use = pkg_configdict.get("PORTAGE_BUILT_USE")
         previous_features = pkg_configdict.get("FEATURES")
         previous_penv = self._penv
@@ -2110,9 +2114,9 @@ class config:
         ):
             has_changed = True
 
-        masked_use = (
-            pkg_configdict.get("MASKED_USE", "") if eapi_attrs.masked_use else ""
-        )
+        masked_use = pkg_configdict.get("MASKED_USE", "")
+        if not eapi_masked_use_enabled(eapi, self.features):
+            masked_use = ""
         if masked_use != previous_masked_use:
             has_changed = True
 
