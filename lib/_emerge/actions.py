@@ -2742,7 +2742,7 @@ def action_regen(settings, portdb, max_jobs, max_load):
     # regenerate cache entries
     sys.stdout.flush()
 
-    regen = MetadataRegen(portdb, max_jobs=max_jobs, max_load=max_load, main=True)
+    regen = MetadataRegen(portdb, max_jobs=max_jobs, max_load=max_load)
 
     signum = run_main_scheduler(regen)
     if signum is not None:

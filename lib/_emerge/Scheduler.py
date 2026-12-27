@@ -178,7 +178,7 @@ class Scheduler(PollScheduler):
         favorites=None,
         graph_config=None,
     ):
-        PollScheduler.__init__(self, main=True)
+        PollScheduler.__init__(self)
 
         self.settings = settings
         self.target_root = settings["EROOT"]

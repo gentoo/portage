@@ -5,7 +5,6 @@ import threading
 
 from portage.util._async.SchedulerInterface import SchedulerInterface
 from portage.util._eventloop.global_event_loop import global_event_loop
-from portage.util.futures import asyncio
 
 from _emerge.getloadavg import getloadavg
 
@@ -14,13 +13,7 @@ class PollScheduler:
     # max time between loadavg checks (seconds)
     _loadavg_latency = None
 
-    def __init__(self, main=False, event_loop=None):
-        """
-        @param main: If True then use global_event_loop(), otherwise use
-                a local EventLoop instance (default is False, for safe use in
-                a non-main thread)
-        @type main: bool
-        """
+    def __init__(self, event_loop=None):
         self._term_rlock = threading.RLock()
         self._terminated = threading.Event()
         self._terminated_tasks = False
@@ -29,12 +22,7 @@ class PollScheduler:
         self._max_load = None
         self._scheduling = False
         self._background = False
-        if event_loop is not None:
-            self._event_loop = event_loop
-        elif main:
-            self._event_loop = global_event_loop()
-        else:
-            self._event_loop = asyncio._safe_loop()
+        self._event_loop = event_loop or global_event_loop()
         self._sched_iface = SchedulerInterface(
             self._event_loop, is_background=self._is_background
         )

@@ -338,7 +338,6 @@ try:
                     max_jobs=max_jobs,
                     max_load=max_load,
                     write_auxdb=write_auxdb,
-                    main=True,
                 )
             )
             self._regen = TaskScheduler(
