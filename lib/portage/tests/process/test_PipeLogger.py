@@ -6,7 +6,7 @@ import os
 from portage.tests import TestCase
 from portage.util._async.PipeLogger import PipeLogger
 from portage.util.futures import asyncio
-from portage.util.futures._asyncio.streams import _reader, _writer
+from portage.util.futures.streams import _reader, _writer
 
 
 class PipeLoggerTestCase(TestCase):

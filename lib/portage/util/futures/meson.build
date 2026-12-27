@@ -2,6 +2,7 @@ py.install_sources(
     [
         'iter_completed.py',
         'retry.py',
+        'streams.py',
         '_sync_decorator.py',
         '__init__.py',
     ],

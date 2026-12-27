@@ -5,7 +5,7 @@ import errno
 import gzip
 
 from portage.util import writemsg_level
-from portage.util.futures._asyncio.streams import _writer
+from portage.util.futures.streams import _writer
 
 from ..SlotObject import SlotObject
 

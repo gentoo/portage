@@ -10,7 +10,7 @@ from _emerge.AbstractPollTask import AbstractPollTask
 
 import portage
 from portage.util.futures import asyncio
-from portage.util.futures._asyncio.streams import _writer
+from portage.util.futures.streams import _writer
 
 
 class PipeLogger(AbstractPollTask):

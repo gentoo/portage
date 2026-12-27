@@ -10,7 +10,7 @@ import portage
 from portage.tests import TestCase
 from portage.util._async.AsyncFunction import AsyncFunction
 from portage.util.futures import asyncio
-from portage.util.futures._asyncio.streams import _writer
+from portage.util.futures.streams import _writer
 
 
 class AsyncFunctionTestCase(TestCase):
