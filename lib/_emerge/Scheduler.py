@@ -1914,8 +1914,9 @@ class Scheduler(PollScheduler):
         self._jobs -= 1
         if not build.pkg.built:
             self._source_jobs -= 1
-        self._status_display.running = self._jobs
+        # Set merge_wait first, since setting running displays the status.
         self._status_display.merge_wait = len(self._merge_wait_queue)
+        self._status_display.running = self._jobs
         self._observability.update()
         self._schedule()
 
