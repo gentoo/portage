@@ -21,6 +21,7 @@ class SchedulerInterface(SlotObject):
         "call_soon_threadsafe",
         "close",
         "create_future",
+        "create_task",
         "default_exception_handler",
         "get_debug",
         "is_closed",
@@ -40,6 +41,8 @@ class SchedulerInterface(SlotObject):
 
     def __init__(self, event_loop, is_background=None, **kwargs):
         SlotObject.__init__(self, **kwargs)
+        if isinstance(event_loop, SchedulerInterface):
+            event_loop = event_loop._event_loop
         self._event_loop = event_loop
         if is_background is None:
             is_background = self._return_false

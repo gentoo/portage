@@ -1,12 +1,11 @@
 # Copyright 2018-2023 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import os
 import signal
 
 from _emerge.AsynchronousTask import AsynchronousTask
-
-from portage.util.futures import asyncio
 
 
 class AsyncTaskFuture(AsynchronousTask):
@@ -18,7 +17,8 @@ class AsyncTaskFuture(AsynchronousTask):
     __slots__ = ("future",)
 
     def _start(self):
-        self.future = asyncio.ensure_future(self.future, loop=self.scheduler)
+        if asyncio.iscoroutine(self.future):
+            self.future = self.scheduler.create_task(self.future)
         self.future.add_done_callback(self._done_callback)
 
     def isAlive(self):
