@@ -6,16 +6,6 @@ import os
 import signal
 from asyncio.events import AbstractEventLoop as _AbstractEventLoop
 
-try:
-    from asyncio.unix_events import _ThreadedChildWatcher as ThreadedChildWatcher
-except ImportError:
-    from asyncio.unix_events import ThreadedChildWatcher
-
-try:
-    from asyncio.unix_events import _PidfdChildWatcher as PidfdChildWatcher
-except ImportError:
-    from asyncio.unix_events import PidfdChildWatcher
-
 import portage
 
 
@@ -49,7 +39,6 @@ class AsyncioEventLoop(_AbstractEventLoop):
         self.set_debug = loop.set_debug
         self.get_debug = loop.get_debug
         self._wakeup_fd = -1
-        self._child_watcher = None
         # Used to drop recursive calls to _close.
         self._closing = False
         self._coroutine_exithandlers = []
@@ -91,38 +80,6 @@ class AsyncioEventLoop(_AbstractEventLoop):
             os.kill(portage.getpid(), signal.SIGTERM)
 
     @property
-    def _asyncio_child_watcher(self):
-        """
-        Portage internals use this as a layer of indirection for
-        asyncio.get_child_watcher(), in order to support versions of
-        python where asyncio is not available.
-
-        @rtype: asyncio.AbstractChildWatcher
-        @return: the internal event loop's AbstractChildWatcher interface
-        """
-        if self._child_watcher is None:
-            pidfd_works = False
-            if PidfdChildWatcher is not None and hasattr(os, "pidfd_open"):
-                try:
-                    fd = os.pidfd_open(portage.getpid())
-                except Exception:
-                    pass
-                else:
-                    os.close(fd)
-                    pidfd_works = True
-
-            if pidfd_works:
-                watcher = PidfdChildWatcher()
-            else:
-                watcher = ThreadedChildWatcher()
-
-            if hasattr(watcher, "attach_loop"):
-                watcher.attach_loop(self._loop)
-            self._child_watcher = _ChildWatcherThreadSafetyWrapper(self, watcher)
-
-        return self._child_watcher
-
-    @property
     def _asyncio_wrapper(self):
         """
         Portage internals use this as a layer of indirection in cases
@@ -162,31 +119,3 @@ class AsyncioEventLoop(_AbstractEventLoop):
             except ValueError:
                 # This is intended to fail when not called in the main thread.
                 pass
-
-
-class _ChildWatcherThreadSafetyWrapper:
-    """
-    This class provides safety if multiple loops are running in different threads.
-    """
-
-    def __init__(self, loop, real_watcher):
-        self._loop = loop
-        self._real_watcher = real_watcher
-
-    def close(self):
-        pass
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, a, b, c):
-        pass
-
-    def _child_exit(self, pid, status, callback, *args):
-        self._loop.call_soon_threadsafe(callback, pid, status, *args)
-
-    def add_child_handler(self, pid, callback, *args):
-        self._real_watcher.add_child_handler(pid, self._child_exit, callback, *args)
-
-    def remove_child_handler(self, pid):
-        return self._real_watcher.remove_child_handler(pid)

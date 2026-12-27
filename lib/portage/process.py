@@ -15,6 +15,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import traceback
 import warnings
 from dataclasses import dataclass
@@ -330,6 +331,52 @@ def calc_env_stats(env) -> EnvStats:
 env_too_large_warnings = 0
 
 
+def _waitpid_returncode(pid):
+    try:
+        _pid, status = os.waitpid(pid, 0)
+    except ChildProcessError:
+        # Something else reaped the child, so its status is lost.
+        return 255
+    return os.waitstatus_to_exitcode(status)
+
+
+def _watch_child(loop, pid, callback):
+    """
+    Arrange for callback(pid, returncode) to be called in loop when the
+    child process exits. This reaps the child. If the loop is closed
+    first, the callback is never called, and with a pidfd the child is
+    not reaped and the pidfd stays open.
+    """
+    try:
+        pidfd = os.pidfd_open(pid)
+    except (AttributeError, OSError):
+        # No pidfd support (not Linux, or an old kernel), or the child is
+        # already gone. Block in waitpid from a thread.
+        threading.Thread(
+            target=_waitpid_thread,
+            args=(loop, pid, callback),
+            name=f"waitpid-{pid}",
+            daemon=True,
+        ).start()
+    else:
+        loop.add_reader(pidfd, _pidfd_ready, loop, pidfd, pid, callback)
+
+
+def _pidfd_ready(loop, pidfd, pid, callback):
+    loop.remove_reader(pidfd)
+    os.close(pidfd)
+    callback(pid, _waitpid_returncode(pid))
+
+
+def _waitpid_thread(loop, pid, callback):
+    returncode = _waitpid_returncode(pid)
+    try:
+        loop.call_soon_threadsafe(callback, pid, returncode)
+    except RuntimeError:
+        # The loop was closed while the child was still running.
+        pass
+
+
 class AbstractProcess:
     def send_signal(self, sig):
         """Send a signal to the process."""
@@ -382,7 +429,7 @@ class Process(AbstractProcess):
 
         loop = global_event_loop()
         if not self._exit_waiters:
-            loop._asyncio_child_watcher.add_child_handler(self.pid, self._child_handler)
+            _watch_child(loop, self.pid, self._child_handler)
         waiter = loop.create_future()
         self._exit_waiters.append(waiter)
         return await waiter

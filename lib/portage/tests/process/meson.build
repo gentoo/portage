@@ -12,6 +12,7 @@ py.install_sources(
         'test_spawn_returnproc.py',
         'test_spawn_warn_large_env.py',
         'test_unshare_net.py',
+        'test_watch_child.py',
         '__init__.py',
         '__test__.py',
     ],

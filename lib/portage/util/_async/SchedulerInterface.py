@@ -31,7 +31,6 @@ class SchedulerInterface(SlotObject):
         "run_until_complete",
         "set_debug",
         "time",
-        "_asyncio_child_watcher",
         # This attribute it used by _wrap_loop to detect if the
         # loop already has a suitable wrapper.
         "_asyncio_wrapper",
