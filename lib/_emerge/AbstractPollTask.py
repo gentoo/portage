@@ -58,13 +58,11 @@ class AbstractPollTask(AsynchronousTask):
         loop = self.scheduler
         tasks = [self.async_wait()]
         if timeout is not None:
-            tasks.append(
-                asyncio.ensure_future(asyncio.sleep(timeout, loop=loop), loop=loop)
-            )
+            tasks.append(asyncio.ensure_future(asyncio.sleep(timeout), loop=loop))
         try:
             loop.run_until_complete(
                 asyncio.ensure_future(
-                    asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED, loop=loop),
+                    asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED),
                     loop=loop,
                 )
             )

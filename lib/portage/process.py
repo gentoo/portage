@@ -834,7 +834,7 @@ def spawn(
             # If it failed, kill off anything else that
             # isn't dead yet.
             for pid in mypids:
-                waiter = asyncio.ensure_future(pid.wait(), loop)
+                waiter = asyncio.ensure_future(pid.wait(), loop=loop)
                 try:
                     loop.run_until_complete(
                         asyncio.wait_for(asyncio.shield(waiter), 0.001)

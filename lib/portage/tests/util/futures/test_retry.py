@@ -86,9 +86,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(
                 isinstance(done.pop().exception().__cause__, SucceedNeverException)
@@ -104,9 +102,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(isinstance(done.pop().exception(), SucceedNeverException))
 
@@ -119,9 +115,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(
                 isinstance(done.pop().exception().__cause__, asyncio.TimeoutError)
@@ -137,9 +131,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(isinstance(done.pop().exception(), asyncio.TimeoutError))
 
@@ -153,7 +145,7 @@ class RetryTestCase(TestCase):
             decorated_func = decorator(func_coroutine, loop=loop)
             future = decorated_func()
             loop.call_later(0.3, future.cancel)
-            done, pending = loop.run_until_complete(asyncio.wait([future], loop=loop))
+            done, pending = loop.run_until_complete(asyncio.wait([future]))
             self.assertEqual(len(done), 1)
             self.assertTrue(done.pop().cancelled())
 
@@ -166,9 +158,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             cause = done.pop().exception().__cause__
             self.assertTrue(
@@ -189,9 +179,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(
                 isinstance(done.pop().exception().__cause__, asyncio.TimeoutError)

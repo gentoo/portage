@@ -946,7 +946,7 @@ class portdbapi(dbapi):
             self.async_aux_get(
                 mypkg, ["EAPI", "SRC_URI", "RESTRICT"], mytree=mytree, loop=loop
             ),
-            loop,
+            loop=loop,
         )
         result.add_done_callback(
             lambda result: aux_get_future.cancel() if result.cancelled() else None

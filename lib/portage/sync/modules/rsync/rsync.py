@@ -717,7 +717,7 @@ class RsyncSync(NewBase):
                 proc = portage.process.spawn(
                     command, returnproc=True, **self.spawn_kwargs
                 )
-                proc_waiter = asyncio.ensure_future(proc.wait(), loop)
+                proc_waiter = asyncio.ensure_future(proc.wait(), loop=loop)
                 future = (
                     asyncio.wait_for(
                         asyncio.shield(proc_waiter), self.rsync_initial_timeout

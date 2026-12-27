@@ -62,7 +62,7 @@ class ReaderPipeClosedTestCase(_PipeClosedTestCase, TestCase):
 
             # Allow the loop to check for IO events, and assert
             # that our future is still not done.
-            loop.run_until_complete(asyncio.sleep(0, loop=loop))
+            loop.run_until_complete(asyncio.sleep(0))
             self.assertFalse(reader_callback.called.done())
 
             # Demonstrate that the callback is called after the
@@ -113,7 +113,7 @@ class WriterPipeClosedTestCase(_PipeClosedTestCase, TestCase):
 
                 # Allow the loop to check for IO events, and assert
                 # that our future is still not done.
-                loop.run_until_complete(asyncio.sleep(0, loop=loop))
+                loop.run_until_complete(asyncio.sleep(0))
                 if writer_callback.called.done():
                     writer_callback.called = loop.create_future()
                 else:

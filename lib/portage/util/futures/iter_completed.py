@@ -99,7 +99,6 @@ def async_iter_completed(futures, max_jobs=None, max_load=None, loop=None):
                 asyncio.wait(
                     list(future_map.values()),
                     return_when=asyncio.FIRST_COMPLETED,
-                    loop=loop,
                 ),
                 loop=loop,
             )

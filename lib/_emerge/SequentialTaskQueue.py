@@ -66,7 +66,7 @@ class SequentialTaskQueue(SlotObject):
         for task in list(self.running_tasks):
             task.cancel()
 
-    async def wait(self, loop=None):
+    async def wait(self):
         """
         Wait for the queue to become empty. This method is a coroutine.
         """
@@ -74,7 +74,7 @@ class SequentialTaskQueue(SlotObject):
             task = next(iter(self.running_tasks), None)
             if task is None:
                 # Wait for self.running_tasks to populate.
-                await asyncio.sleep(0, loop=loop)
+                await asyncio.sleep(0)
             else:
                 await task.async_wait()
 

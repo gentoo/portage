@@ -66,7 +66,9 @@ class SubProcess(AbstractPollTask):
         if self.returncode is not None:
             self._async_wait()
         elif self._waitpid_id is None:
-            self._waitpid_id = asyncio.ensure_future(self._proc.wait(), self.scheduler)
+            self._waitpid_id = asyncio.ensure_future(
+                self._proc.wait(), loop=self.scheduler
+            )
             self._waitpid_id.add_done_callback(self._async_waitpid_cb)
 
     def _async_waitpid_cb(self, future):

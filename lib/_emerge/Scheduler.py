@@ -2415,7 +2415,7 @@ class Scheduler(PollScheduler):
             or self._schedule_merge_wakeup_task.done()
         ):
             self._schedule_merge_wakeup_task = asyncio.ensure_future(
-                self._task_queues.merge.wait(loop=self._event_loop),
+                self._task_queues.merge.wait(),
                 loop=self._event_loop,
             )
             self._schedule_merge_wakeup_task.add_done_callback(

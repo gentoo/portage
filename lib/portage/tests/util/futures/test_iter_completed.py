@@ -66,7 +66,7 @@ class IterCompletedTestCase(TestCase):
         # the generator until it raised StopIteration.
         self.assertEqual(future_count, len(input_futures))
 
-        loop.run_until_complete(asyncio.wait(input_futures, loop=loop))
+        loop.run_until_complete(asyncio.wait(input_futures))
 
         # The futures may have results or they may have been cancelled
         # by TaskScheduler, and behavior varies depending on the python

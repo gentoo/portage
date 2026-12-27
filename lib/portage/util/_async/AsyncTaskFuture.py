@@ -18,7 +18,7 @@ class AsyncTaskFuture(AsynchronousTask):
     __slots__ = ("future",)
 
     def _start(self):
-        self.future = asyncio.ensure_future(self.future, self.scheduler)
+        self.future = asyncio.ensure_future(self.future, loop=self.scheduler)
         self.future.add_done_callback(self._done_callback)
 
     def isAlive(self):

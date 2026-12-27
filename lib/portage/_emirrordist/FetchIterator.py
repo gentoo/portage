@@ -283,7 +283,7 @@ def _async_fetch_tasks(config, hash_filter, repo_config, digests_future, cpv, lo
             config.portdb.async_aux_get(
                 cpv, ("RESTRICT",), myrepo=repo_config.name, loop=loop
             ),
-            loop,
+            loop=loop,
         )
         yield config.portdb.async_fetch_map(cpv, mytree=repo_config.location, loop=loop)
 

@@ -13,7 +13,7 @@ def fork_main():
     loop = asyncio._wrap_loop()
     # Before python 3.12 this fails with python's default event loop policy,
     # see https://bugs.python.org/issue22087.
-    loop.run_until_complete(asyncio.sleep(0.1, loop=loop))
+    loop.run_until_complete(asyncio.sleep(0.1))
     loop.close()
 
 
