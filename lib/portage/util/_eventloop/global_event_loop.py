@@ -104,6 +104,11 @@ _local = threading.local()
 _loops = weakref.WeakSet()
 _loops_lock = threading.Lock()
 
+# Loops inherited through fork. These must never be finalized, since
+# closing one unregisters the parent's file descriptors from the epoll
+# instance that they share.
+_inherited_loops = []
+
 
 def _forget_loops():
     """
@@ -111,6 +116,7 @@ def _forget_loops():
     selectors with the parent process.
     """
     global _local, _loops, _loops_lock
+    _inherited_loops.extend(_loops)
     _local = threading.local()
     _loops = weakref.WeakSet()
     _loops_lock = threading.Lock()
