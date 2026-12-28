@@ -100,6 +100,9 @@ class PreserveLibsTestCase(TestCase):
             "PORTAGE_REPOSITORIES": settings.repositories.config_string(),
             "PYTHONDONTWRITEBYTECODE": os.environ.get("PYTHONDONTWRITEBYTECODE", "1"),
             "PYTHONPATH": pythonpath,
+            # PreservedLibsRegistry.store() does nothing if SANDBOX_ON=1, and
+            # libsandbox restores SANDBOX_ON on exec if it is missing.
+            "SANDBOX_ON": "0",
         }
 
         var_cache_edb = os.path.join(eprefix, "var", "cache", "edb")
