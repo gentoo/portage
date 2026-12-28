@@ -1,6 +1,7 @@
 # Copyright 2018-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import errno
 import os
 import pty
@@ -9,7 +10,7 @@ import socket
 import tempfile
 
 from portage.tests import TestCase
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 
 class _PipeClosedTestCase:
@@ -48,7 +49,7 @@ class ReaderPipeClosedTestCase(_PipeClosedTestCase, TestCase):
     """
 
     def _do_test(self, read_end, write_end):
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         read_end = os.fdopen(read_end, "rb", 0)
         write_end = os.fdopen(write_end, "wb", 0)
         try:
@@ -82,7 +83,7 @@ class WriterPipeClosedTestCase(_PipeClosedTestCase, TestCase):
     """
 
     def _do_test(self, read_end, write_end):
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         read_end = os.fdopen(read_end, "rb", 0)
         write_end = os.fdopen(write_end, "wb", 0)
         try:

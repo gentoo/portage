@@ -3,11 +3,13 @@
 
 __all__ = ["FetchlistDict", "close_portdbapi_caches", "portagetree", "portdbapi"]
 
+import asyncio
 import collections
 import contextlib
 import errno
 import os
 import shlex
+import sys
 import threading
 import traceback
 import warnings
@@ -33,7 +35,7 @@ from portage.exception import (
     PortageException,
     PortageKeyError,
 )
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.futures.iter_completed import iter_gather
 from portage.versions import pkgsplit
 
@@ -196,7 +198,7 @@ class portdbapi(dbapi):
         # this purpose because doebuild makes many changes to the config
         # instance that is passed in.
         self.doebuild_settings = config(clone=self.settings)
-        self._doebuild_settings_lock = asyncio.Lock()
+        self._doebuild_settings_lock = self._create_lock()
         self.depcachedir = os.path.realpath(self.settings.depcachedir)
 
         if os.environ.get("SANDBOX_ON") == "1":
@@ -323,9 +325,17 @@ class portdbapi(dbapi):
         state["_doebuild_settings_lock"] = None
         return state
 
+    @staticmethod
+    def _create_lock():
+        if sys.version_info >= (3, 10):
+            return asyncio.Lock()
+        # Before Python 3.10 a Lock is bound to an event loop when it is
+        # created, rather than when it is first contended.
+        return asyncio.Lock(loop=global_event_loop())
+
     def __setstate__(self, state):
         self.__dict__.update(state)
-        self._doebuild_settings_lock = asyncio.Lock()
+        self._doebuild_settings_lock = self._create_lock()
 
     def _set_porttrees(self, porttrees):
         """
@@ -353,7 +363,7 @@ class portdbapi(dbapi):
 
     @property
     def _event_loop(self):
-        return asyncio._safe_loop()
+        return global_event_loop()
 
     def _create_pregen_cache(self, tree):
         conf = self.repositories.get_repo_for_location(tree)
@@ -668,7 +678,7 @@ class portdbapi(dbapi):
         # to simultaneous instantiation of multiple event loops here.
         # Callers of this method certainly want the same event loop to
         # be used for all calls.
-        loop = asyncio._wrap_loop(loop)
+        loop = loop or global_event_loop()
         cache_me = False
         if myrepo is not None:
             mytree = self.treemap.get(myrepo)
@@ -763,10 +773,7 @@ class portdbapi(dbapi):
         deallocate_config = None
         async with contextlib.AsyncExitStack() as stack:
             try:
-                if (
-                    threading.current_thread() is threading.main_thread()
-                    and loop._loop is asyncio._safe_loop()._loop
-                ):
+                if threading.current_thread() is threading.main_thread():
                     # In this case use self._doebuild_settings_lock to manage concurrency.
                     deallocate_config = loop.create_future()
                     await stack.enter_async_context(self._doebuild_settings_lock)
@@ -897,7 +904,7 @@ class portdbapi(dbapi):
                 a set of alternative URIs.
         @rtype: asyncio.Future (or compatible)
         """
-        loop = asyncio._wrap_loop(loop)
+        loop = loop or global_event_loop()
         result = loop.create_future()
 
         def aux_get_done(aux_get_future):
@@ -1326,7 +1333,7 @@ class portdbapi(dbapi):
             except KeyError:
                 pass
 
-        loop = asyncio._wrap_loop(loop)
+        loop = loop or global_event_loop()
         myval = None
         mytree = None
         if mydep.repo is not None:
@@ -1662,7 +1669,7 @@ def _async_manifest_fetchlist(
     @return: a Future resulting in a Mapping compatible with FetchlistDict
     @rtype: asyncio.Future (or compatible)
     """
-    loop = asyncio._wrap_loop(loop)
+    loop = loop or global_event_loop()
     result = loop.create_future()
     cpv_list = (
         portdb.cp_list(cp, mytree=repo_config.location)

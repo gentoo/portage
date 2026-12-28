@@ -99,9 +99,9 @@ from portage.util import (
     writemsg_stdout,
 )
 from portage.util._dyn_libs.dyn_libs import check_dyn_libs_inconsistent
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.compression_probe import _compressors
 from portage.util.cpuinfo import get_cpu_count, makeopts_to_job_count
-from portage.util.futures import asyncio
 from portage.util.futures.executor.fork import ForkExecutor
 from portage.util.lafilefixer import rewrite_lafile
 from portage.util.path import first_existing
@@ -320,7 +320,7 @@ def _spawn_phase(
         actionmap=actionmap,
         background=False,
         phase=phase,
-        scheduler=SchedulerInterface(asyncio._safe_loop()),
+        scheduler=SchedulerInterface(global_event_loop()),
         settings=settings,
         **kwargs,
     )
@@ -1077,13 +1077,13 @@ def doebuild(
         # and we have to assume the caller took care of it (otherwise
         # config.environ() will raise AssertionError).
         if not (returnproc or returnpid):
-            asyncio.run(_setup_locale(mysettings))
+            global_event_loop().run_until_complete(_setup_locale(mysettings))
 
         if mydo in clean_phases:
             builddir_lock = None
             if not returnpid and "PORTAGE_BUILDDIR_LOCKED" not in mysettings:
                 builddir_lock = EbuildBuildDir(
-                    scheduler=asyncio._safe_loop(), settings=mysettings
+                    scheduler=global_event_loop(), settings=mysettings
                 )
                 builddir_lock.scheduler.run_until_complete(builddir_lock.async_lock())
             try:
@@ -1220,7 +1220,7 @@ def doebuild(
                         and "PORTAGE_BUILDDIR_LOCKED" not in mysettings
                     ):
                         builddir_lock = EbuildBuildDir(
-                            scheduler=asyncio._safe_loop(), settings=mysettings
+                            scheduler=global_event_loop(), settings=mysettings
                         )
                         builddir_lock.scheduler.run_until_complete(
                             builddir_lock.async_lock()
@@ -1245,7 +1245,7 @@ def doebuild(
         if mydo not in ("digest", "fetch", "help", "manifest"):
             if not returnpid and "PORTAGE_BUILDDIR_LOCKED" not in mysettings:
                 builddir_lock = EbuildBuildDir(
-                    scheduler=asyncio._safe_loop(), settings=mysettings
+                    scheduler=global_event_loop(), settings=mysettings
                 )
                 builddir_lock.scheduler.run_until_complete(builddir_lock.async_lock())
             mystatus = prepare_build_dirs(myroot, mysettings, cleanup)
@@ -1381,7 +1381,7 @@ def doebuild(
             if mf is not None:
                 dist_digests = mf.getTypeDigests("DIST")
 
-            loop = asyncio._safe_loop()
+            loop = global_event_loop()
             success = loop.run_until_complete(
                 loop.run_in_executor(
                     ForkExecutor(loop=loop),
@@ -1724,7 +1724,7 @@ def _prepare_env_file(settings):
     """
 
     env_extractor = BinpkgEnvExtractor(
-        background=False, scheduler=asyncio._safe_loop(), settings=settings
+        background=False, scheduler=global_event_loop(), settings=settings
     )
 
     if env_extractor.dest_env_exists():
@@ -2323,7 +2323,7 @@ def spawn(
         proc = EbuildSpawnProcess(
             background=False,
             args=mystring,
-            scheduler=SchedulerInterface(asyncio._safe_loop()),
+            scheduler=SchedulerInterface(global_event_loop()),
             spawn_func=spawn_func,
             settings=mysettings,
             **keywords,

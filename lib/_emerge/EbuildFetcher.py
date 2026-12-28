@@ -1,6 +1,7 @@
 # Copyright 1999-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import copy
 import functools
 import io
@@ -21,8 +22,8 @@ from portage.package.ebuild.fetch import (
 )
 from portage.util._async.AsyncTaskFuture import AsyncTaskFuture
 from portage.util._async.ForkProcess import ForkProcess
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util._pty import _create_pty_or_pipe
-from portage.util.futures import asyncio
 
 from _emerge.CompositeTask import CompositeTask
 
@@ -290,7 +291,7 @@ class _EbuildFetcherProcess(ForkProcess):
         allow_missing = manifest.allow_missing or "digest" in settings.features
 
         async def main():
-            loop = asyncio.get_event_loop()
+            loop = global_event_loop()
             task = asyncio.ensure_future(
                 async_fetch(
                     uri_map,
@@ -334,7 +335,7 @@ class _EbuildFetcherProcess(ForkProcess):
 
             return os.EX_OK if task.result() else 1
 
-        return asyncio.run(main())
+        return global_event_loop().run_until_complete(main())
 
     def _get_ebuild_path(self):
         if self.ebuild_path is not None:

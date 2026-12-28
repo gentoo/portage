@@ -1,9 +1,10 @@
 # Copyright 2018-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
+
 from portage.tests import TestCase
 from portage.util._eventloop.global_event_loop import global_event_loop
-from portage.util.futures import asyncio
 from portage.util.futures.iter_completed import (
     async_iter_completed,
     iter_completed,

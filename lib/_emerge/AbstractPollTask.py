@@ -1,10 +1,9 @@
 # Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import errno
 import os
-
-from portage.util.futures import asyncio
 
 from _emerge.AsynchronousTask import AsynchronousTask
 

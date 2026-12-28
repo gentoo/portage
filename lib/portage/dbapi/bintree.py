@@ -57,8 +57,8 @@ from portage.output import colorize
 from portage.package.ebuild.profile_iuse import iter_iuse_vars
 from portage.sync.revision_history import get_repo_revision_history
 from portage.util import ensure_dirs
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.file_copy import copyfile
-from portage.util.futures import asyncio
 from portage.util.futures.executor.fork import ForkExecutor
 
 
@@ -345,7 +345,7 @@ class bindbapi(fakedbapi):
         """
         from portage.versions import _pkg_str
 
-        loop = asyncio._wrap_loop(loop)
+        loop = loop or global_event_loop()
         if isinstance(pkg, _pkg_str):
             cpv = pkg
         else:
@@ -398,7 +398,7 @@ class bindbapi(fakedbapi):
         from portage.util._async.SchedulerInterface import SchedulerInterface
         from portage.versions import _pkg_str
 
-        loop = asyncio._wrap_loop(loop)
+        loop = loop or global_event_loop()
         if isinstance(pkg, _pkg_str):
             settings = self.settings
             cpv = pkg

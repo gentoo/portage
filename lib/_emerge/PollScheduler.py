@@ -32,7 +32,7 @@ class PollScheduler:
         """
         Returns the real underlying asyncio loop.
         """
-        return self._event_loop._loop
+        return self._sched_iface._loop
 
     def _is_background(self):
         return self._background

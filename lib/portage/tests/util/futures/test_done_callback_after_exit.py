@@ -4,7 +4,7 @@
 from _emerge.AsynchronousTask import AsynchronousTask
 
 from portage.tests import TestCase
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 
 class DoneCallbackAfterExitTestCase(TestCase):
@@ -14,7 +14,7 @@ class DoneCallbackAfterExitTestCase(TestCase):
         add_done_callback method even after the future is done, and
         verify that the callbacks are called.
         """
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         future = loop.create_future()
         future.set_result(None)
 
@@ -29,7 +29,7 @@ class DoneCallbackAfterExitTestCase(TestCase):
         addExitListener method even after the task is done, and
         verify that the callbacks are called.
         """
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         task = AsynchronousTask(scheduler=loop)
         task.start()
         loop.run_until_complete(task.async_wait())

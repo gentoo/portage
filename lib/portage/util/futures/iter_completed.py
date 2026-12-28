@@ -1,12 +1,13 @@
 # Copyright 2018 Gentoo Foundation
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import functools
 
 from portage.util._async.AsyncTaskFuture import AsyncTaskFuture
 from portage.util._async.TaskScheduler import TaskScheduler
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.cpuinfo import get_cpu_count
-from portage.util.futures import asyncio
 
 
 def iter_completed(futures, max_jobs=None, max_load=None, loop=None):
@@ -29,7 +30,7 @@ def iter_completed(futures, max_jobs=None, max_load=None, loop=None):
     @return: iterator of futures that are done
     @rtype: iterator
     """
-    loop = asyncio._wrap_loop(loop)
+    loop = loop or global_event_loop()
 
     for future_done_set in async_iter_completed(
         futures, max_jobs=max_jobs, max_load=max_load, loop=loop
@@ -59,7 +60,7 @@ def async_iter_completed(futures, max_jobs=None, max_load=None, loop=None):
             input futures that are done
     @rtype: iterator
     """
-    loop = asyncio._wrap_loop(loop)
+    loop = loop or global_event_loop()
 
     max_jobs = max_jobs or get_cpu_count()
     max_load = max_load or get_cpu_count()
@@ -137,7 +138,7 @@ def iter_gather(futures, max_jobs=None, max_load=None, loop=None):
             same order that they were yielded from the input iterator
     @rtype: asyncio.Future (or compatible)
     """
-    loop = asyncio._wrap_loop(loop)
+    loop = loop or global_event_loop()
     result = loop.create_future()
     futures_list = []
 

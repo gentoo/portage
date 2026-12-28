@@ -1,6 +1,7 @@
 # Copyright 2008-2021 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import errno
 import fcntl
 import gzip
@@ -9,7 +10,6 @@ import os
 from _emerge.AbstractPollTask import AbstractPollTask
 
 import portage
-from portage.util.futures import asyncio
 from portage.util.futures.streams import _writer
 
 

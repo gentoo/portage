@@ -1,6 +1,7 @@
 # Copyright 1998-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import functools
 import os
 import pty
@@ -12,7 +13,6 @@ from _emerge.PipeReader import PipeReader
 
 from portage.tests import TestCase
 from portage.util._eventloop.global_event_loop import global_event_loop
-from portage.util.futures import asyncio
 
 
 class PipeReaderTestCase(TestCase):
@@ -75,7 +75,6 @@ class PipeReaderTestCase(TestCase):
                 "-c",
                 f"echo -n '{test_string}'",
                 stdout=slave_fd,
-                loop=scheduler,
             )
         )
 

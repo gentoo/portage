@@ -21,7 +21,7 @@ from portage.tests import cnf_bindir, cnf_sbindir
 from portage.tests.resolver.ResolverPlayground import ResolverPlayground
 from portage.tests.util.test_socks5 import AsyncHTTPServer
 from portage.util import find_updated_config_files
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 _INSTALL_SOMETHING = """
 S="${WORKDIR}"
@@ -403,7 +403,7 @@ class BinhostContentMap(Mapping):
 
 @pytest.fixture(scope="module")
 def async_loop():
-    yield asyncio._wrap_loop()
+    yield global_event_loop()
 
 
 @pytest.fixture(params=SUPPORTED_GENTOO_BINPKG_FORMATS, scope="function")

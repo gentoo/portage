@@ -86,7 +86,7 @@ class IpcDaemonTestCase(TestCase):
                 task_scheduler = TaskScheduler(
                     iter([daemon, proc]), max_jobs=2, event_loop=event_loop
                 )
-                self.assertTrue(task_scheduler._loop is event_loop._loop)
+                self.assertTrue(task_scheduler._loop is event_loop)
 
                 self.received_command = False
 

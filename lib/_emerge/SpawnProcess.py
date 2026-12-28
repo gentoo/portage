@@ -1,6 +1,7 @@
 # Copyright 2008-2024 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import functools
 import os
 import sys
@@ -11,7 +12,6 @@ from portage.output import EOutput
 from portage.util._async.BuildLogger import BuildLogger
 from portage.util._async.PipeLogger import PipeLogger
 from portage.util._pty import _create_pty_or_pipe
-from portage.util.futures import asyncio
 
 from _emerge.SubProcess import SubProcess
 

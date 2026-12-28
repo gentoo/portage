@@ -11,4 +11,3 @@ py.install_sources(
 )
 
 subdir('executor')
-subdir('_asyncio')

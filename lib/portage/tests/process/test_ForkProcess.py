@@ -9,14 +9,14 @@ from unittest.mock import patch
 
 from portage.tests import TestCase
 from portage.util._async.ForkProcess import ForkProcess
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 
 class ForkProcessTestCase(TestCase):
     @staticmethod
     def _test_spawn_logfile(logfile, target):
         multiprocessing.set_start_method("spawn", force=True)
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         proc = ForkProcess(scheduler=loop, target=target, logfile=logfile)
         proc.start()
         return proc.wait()
@@ -27,7 +27,7 @@ class ForkProcessTestCase(TestCase):
         """
         test_string = "hello world"
         with tempfile.NamedTemporaryFile() as logfile:
-            loop = asyncio._wrap_loop()
+            loop = global_event_loop()
             proc = ForkProcess(
                 scheduler=loop,
                 target=self._test_spawn_logfile,

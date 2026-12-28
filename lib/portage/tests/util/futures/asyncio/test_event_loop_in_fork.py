@@ -1,16 +1,16 @@
 # Copyright 2018-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import os
 
 from portage.tests import TestCase
 from portage.util._async.AsyncFunction import AsyncFunction
 from portage.util._eventloop.global_event_loop import global_event_loop
-from portage.util.futures import asyncio
 
 
 def fork_main():
-    loop = asyncio._wrap_loop()
+    loop = global_event_loop()
     # Before python 3.12 this fails with python's default event loop policy,
     # see https://bugs.python.org/issue22087.
     loop.run_until_complete(asyncio.sleep(0.1))
@@ -18,7 +18,7 @@ def fork_main():
 
 
 def async_main(fork_exitcode, loop=None):
-    loop = asyncio._wrap_loop(loop)
+    loop = loop or global_event_loop()
     proc = AsyncFunction(scheduler=loop, target=fork_main)
     proc.start()
     proc.async_wait().add_done_callback(

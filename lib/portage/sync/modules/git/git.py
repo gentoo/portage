@@ -1,6 +1,7 @@
 # Copyright 2005-2023 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import datetime
 import logging
 import os
@@ -12,7 +13,6 @@ import portage
 from portage.const import TIMESTAMP_FORMAT
 from portage.output import EOutput, create_color_func
 from portage.util import writemsg_level
-from portage.util.futures import asyncio
 
 good = create_color_func("GOOD")
 bad = create_color_func("BAD")

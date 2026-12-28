@@ -1,6 +1,7 @@
 # Copyright 2018-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import contextlib
 import threading
 import time
@@ -8,9 +9,9 @@ import weakref
 from concurrent.futures import Future, ThreadPoolExecutor
 
 from portage.tests import TestCase
+from portage.util._async.SchedulerInterface import SchedulerInterface
 from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.backoff import RandomExponentialBackoff
-from portage.util.futures import asyncio
 from portage.util.futures.executor.fork import ForkExecutor
 from portage.util.futures.retry import retry
 
@@ -74,6 +75,18 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
+            result = loop.run_until_complete(decorated_func())
+            self.assertEqual(result, "success")
+
+    def testSchedulerInterface(self):
+        """
+        asyncio.ensure_future() refuses a Future together with a loop
+        that isn't its own, which a SchedulerInterface never is.
+        """
+        loop = global_event_loop()
+        with self._wrap_coroutine_func(SucceedLater(0)) as func_coroutine:
+            decorator = retry(try_max=1, delay_func=RandomExponentialBackoff())
+            decorated_func = decorator(func_coroutine, loop=SchedulerInterface(loop))
             result = loop.run_until_complete(decorated_func())
             self.assertEqual(result, "success")
 

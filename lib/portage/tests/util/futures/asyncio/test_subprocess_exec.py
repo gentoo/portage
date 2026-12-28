@@ -1,13 +1,13 @@
 # Copyright 2018-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import os
 import subprocess
 
 from portage.process import find_binary
 from portage.tests import TestCase
 from portage.util._eventloop.global_event_loop import global_event_loop
-from portage.util.futures._asyncio import create_subprocess_exec
 
 
 class SubprocessExecTestCase(TestCase):
@@ -23,7 +23,7 @@ class SubprocessExecTestCase(TestCase):
 
         def test(loop):
             async def test_coroutine():
-                proc = await create_subprocess_exec(
+                proc = await asyncio.create_subprocess_exec(
                     echo_binary,
                     *args_tuple,
                     stdout=subprocess.PIPE,
@@ -34,7 +34,7 @@ class SubprocessExecTestCase(TestCase):
                 self.assertEqual(tuple(out.split()), args_tuple)
                 self.assertEqual(proc.returncode, os.EX_OK)
 
-                proc = await create_subprocess_exec(
+                proc = await asyncio.create_subprocess_exec(
                     "bash",
                     "-c",
                     "echo foo; echo bar 1>&2;",
@@ -47,7 +47,7 @@ class SubprocessExecTestCase(TestCase):
                 self.assertEqual(err, b"bar\n")
                 self.assertEqual(proc.returncode, os.EX_OK)
 
-                proc = await create_subprocess_exec(
+                proc = await asyncio.create_subprocess_exec(
                     "bash",
                     "-c",
                     "echo foo; echo bar 1>&2;",
@@ -74,8 +74,8 @@ class SubprocessExecTestCase(TestCase):
 
         def test(loop):
             proc = loop.run_until_complete(
-                create_subprocess_exec(
-                    cat_binary, stdin=subprocess.PIPE, stdout=subprocess.PIPE, loop=loop
+                asyncio.create_subprocess_exec(
+                    cat_binary, stdin=subprocess.PIPE, stdout=subprocess.PIPE
                 )
             )
 
@@ -100,14 +100,14 @@ class SubprocessExecTestCase(TestCase):
             pr, pw = os.pipe()
 
             cat_proc = loop.run_until_complete(
-                create_subprocess_exec(
-                    cat_binary, stdin=pr, stdout=subprocess.PIPE, loop=loop
+                asyncio.create_subprocess_exec(
+                    cat_binary, stdin=pr, stdout=subprocess.PIPE
                 )
             )
 
             echo_proc = loop.run_until_complete(
-                create_subprocess_exec(
-                    echo_binary, b"-n", stdin_data, stdout=pw, loop=loop
+                asyncio.create_subprocess_exec(
+                    echo_binary, b"-n", stdin_data, stdout=pw
                 )
             )
 
@@ -137,13 +137,12 @@ class SubprocessExecTestCase(TestCase):
         def test(loop):
             with open(os.devnull, "rb", 0) as devnull:
                 proc = loop.run_until_complete(
-                    create_subprocess_exec(
+                    asyncio.create_subprocess_exec(
                         echo_binary,
                         *args_tuple,
                         stdin=devnull,
                         stdout=subprocess.PIPE,
                         stderr=subprocess.STDOUT,
-                        loop=loop,
                     )
                 )
 
@@ -168,12 +167,11 @@ class SubprocessExecTestCase(TestCase):
 
         def test(loop):
             proc = loop.run_until_complete(
-                create_subprocess_exec(
+                asyncio.create_subprocess_exec(
                     cat_binary,
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
-                    loop=loop,
                 )
             )
 

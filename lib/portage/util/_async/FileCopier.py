@@ -1,12 +1,12 @@
 # Copyright 2013-2023 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import os
 
 from portage.util import apply_stat_permissions
 from portage.util._async.AsyncTaskFuture import AsyncTaskFuture
 from portage.util.file_copy import copyfile
-from portage.util.futures import asyncio
 from portage.util.futures.executor.fork import ForkExecutor
 
 

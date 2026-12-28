@@ -9,7 +9,7 @@ from portage.repository.storage.interface import (
     RepoStorageException,
     RepoStorageInterface,
 )
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 
 class HardlinkQuarantineRepoStorage(RepoStorageInterface):
@@ -43,9 +43,7 @@ class HardlinkQuarantineRepoStorage(RepoStorageInterface):
         @param cmd: command to execute
         @type cmd: list
         """
-        p = SpawnProcess(
-            args=cmd, scheduler=asyncio.get_event_loop(), **self._spawn_kwargs
-        )
+        p = SpawnProcess(args=cmd, scheduler=global_event_loop(), **self._spawn_kwargs)
         p.start()
         if await p.async_wait() != os.EX_OK:
             raise RepoStorageException(

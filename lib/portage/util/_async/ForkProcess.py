@@ -1,6 +1,7 @@
 # Copyright 2012-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import fcntl
 import multiprocessing
 import os
@@ -14,7 +15,6 @@ from _emerge.SpawnProcess import SpawnProcess
 
 import portage
 from portage.cache.mappings import slot_dict_class
-from portage.util.futures import asyncio
 
 _registered_run_exitfuncs = None
 

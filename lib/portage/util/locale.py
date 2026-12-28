@@ -17,7 +17,7 @@ import traceback
 import portage
 from portage.util import writemsg_level
 from portage.util._ctypes import load_libc
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 locale_categories = (
     "LC_COLLATE",
@@ -115,7 +115,9 @@ def check_locale(silent=False, env=None):
     warning and returns False if it is not. Returns None if the check
     can not be executed due to platform limitations.
     """
-    return asyncio.run(async_check_locale(silent=silent, env=env))
+    return global_event_loop().run_until_complete(
+        async_check_locale(silent=silent, env=env)
+    )
 
 
 async def async_check_locale(silent=False, env=None):

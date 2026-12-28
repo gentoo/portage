@@ -30,20 +30,21 @@ import portage
 # fd handling is enabled only when portage._interal_caller is True.
 portage._internal_caller = True
 
-from portage.util.futures import asyncio
+import asyncio
 
-loop = asyncio._wrap_loop()
+from portage.util._eventloop.global_event_loop import global_event_loop
 
-# Cause the loop to register a child watcher.
-proc = loop.run_until_complete(asyncio.create_subprocess_exec('sleep', '0', loop=loop))
+loop = global_event_loop()
+
+proc = loop.run_until_complete(asyncio.create_subprocess_exec('sleep', '0'))
 loop.run_until_complete(proc.wait())
 
 for i in range(8192):
 	os.kill(portage.getpid(), signal.SIGCHLD)
 
-# Verify that the child watcher still works correctly
-# (this will hang if it doesn't).
-proc = loop.run_until_complete(asyncio.create_subprocess_exec('sleep', '0', loop=loop))
+# Verify that child exit is still noticed
+# (this will hang if it isn't).
+proc = loop.run_until_complete(asyncio.create_subprocess_exec('sleep', '0'))
 loop.run_until_complete(proc.wait())
 loop.close()
 sys.stdout.write('success')

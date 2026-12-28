@@ -3,6 +3,7 @@
 
 __all__ = ["fetch"]
 
+import asyncio
 import errno
 import functools
 import glob
@@ -57,7 +58,7 @@ from portage.util import (
     writemsg_level,
     writemsg_stdout,
 )
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 _download_suffix = ".__download__"
 
@@ -95,7 +96,9 @@ def _drop_privs_userfetch(settings):
     """
     spawn_kwargs = dict(_userpriv_spawn_kwargs)
     try:
-        asyncio.run(_ensure_distdir(settings, settings["DISTDIR"]))
+        global_event_loop().run_until_complete(
+            _ensure_distdir(settings, settings["DISTDIR"])
+        )
     except PortageException:
         if not os.path.isdir(settings["DISTDIR"]):
             raise
@@ -718,7 +721,7 @@ def get_mirror_url(mirror_url, filename, mysettings, cache_path=None):
     @param cache_path: Path for mirror metadata cache
     @return: Full URL to fetch
     """
-    return asyncio.run(
+    return global_event_loop().run_until_complete(
         async_mirror_url(mirror_url, filename, mysettings, cache_path=cache_path)
     )
 
@@ -828,7 +831,7 @@ def fetch(
     @rtype: int
     @return: 1 if successful, 0 otherwise.
     """
-    return asyncio.run(
+    return global_event_loop().run_until_complete(
         async_fetch(
             myuris,
             mysettings,

@@ -4,7 +4,7 @@
 
 from portage.dep.soname.SonameAtom import SonameAtom
 from portage.tests import TestCase
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.futures.executor.fork import ForkExecutor
 
 
@@ -12,7 +12,7 @@ class TestSonameAtomPickle(TestCase):
     _ALL_PROVIDES = frozenset([SonameAtom("x86_64", "libc.so.6")])
 
     def test_soname_atom_pickle(self):
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         with ForkExecutor(loop=loop) as executor:
             result = loop.run_until_complete(
                 loop.run_in_executor(executor, self._get_all_provides)

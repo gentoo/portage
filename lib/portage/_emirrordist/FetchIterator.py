@@ -1,6 +1,7 @@
 # Copyright 2013-2024 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import os
 import threading
 
@@ -16,7 +17,6 @@ from portage.exception import PortageException, PortageKeyError
 from portage.package.ebuild.fetch import DistfileName
 from portage.util._async.AsyncTaskFuture import AsyncTaskFuture
 from portage.util._async.TaskScheduler import TaskScheduler
-from portage.util.futures import asyncio
 from portage.util.futures.iter_completed import iter_gather
 
 from .FetchTask import FetchTask

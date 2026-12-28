@@ -1,6 +1,7 @@
 # Copyright 1999-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import functools
 import gzip
 import io
@@ -25,7 +26,6 @@ from portage.util._dyn_libs.soname_deps_qa import (
     _get_all_provides,
     _get_unresolved_soname_deps,
 )
-from portage.util.futures import asyncio
 from portage.util.futures.executor.fork import ForkExecutor
 
 try:

@@ -6,10 +6,11 @@ __all__ = (
     "retry",
 )
 
+import asyncio
 import functools
 
 from portage.exception import PortageException
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 
 class RetryError(PortageException):
@@ -92,7 +93,7 @@ def _retry(
     @return: func return value
     @rtype: asyncio.Future (or compatible)
     """
-    loop = asyncio._wrap_loop(loop)
+    loop = loop or global_event_loop()
     future = loop.create_future()
     _Retry(
         future,
@@ -157,7 +158,10 @@ class _Retry:
 
     def _begin_try(self):
         self._tries += 1
-        self._current_task = asyncio.ensure_future(self._func(), loop=self._loop)
+        task = self._func()
+        if asyncio.iscoroutine(task):
+            task = self._loop.create_task(task)
+        self._current_task = task
         self._current_task.add_done_callback(self._try_done)
         if self._try_timeout is not None:
             self._try_timeout_handle = self._loop.call_later(

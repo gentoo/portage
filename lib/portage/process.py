@@ -2,7 +2,7 @@
 # Copyright 1998-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
-import asyncio as _asyncio
+import asyncio
 import atexit
 import errno
 import fcntl
@@ -18,6 +18,7 @@ import sys
 import threading
 import traceback
 import warnings
+import weakref
 from dataclasses import dataclass
 from functools import lru_cache, partial
 from inspect import iscoroutinefunction
@@ -170,20 +171,24 @@ def spawn_fakeroot(mycommand, fakeroot_state=None, opt_name=None, **keywords):
 
 _exithandlers = []
 
+# The coroutine exit handlers of each event loop, which run when the loop
+# is closed.
+_coroutine_exithandlers = weakref.WeakKeyDictionary()
+
 
 def atexit_register(func, *args, **kargs):
     """Wrapper around atexit.register that is needed in order to track
     what is registered.  For example, when portage restarts itself via
     os.execv, the atexit module does not work so we have to do it
     manually by calling the run_exitfuncs() function in this module."""
-    # The internal asyncio wrapper module would trigger a circular import
-    # if used here.
     if iscoroutinefunction(func):
         from portage.util._eventloop.global_event_loop import global_event_loop
 
         # Add this coroutine function to the exit handlers for the loop
         # which is associated with the current thread.
-        global_event_loop()._coroutine_exithandlers.append((func, args, kargs))
+        _coroutine_exithandlers.setdefault(global_event_loop(), []).append(
+            (func, args, kargs)
+        )
     else:
         _exithandlers.append((func, args, kargs, portage.getpid()))
 
@@ -221,24 +226,20 @@ def run_exitfuncs():
 async def run_coroutine_exitfuncs():
     """
     This is the same as run_exitfuncs but it uses asyncio.iscoroutinefunction
-    to check which functions to run. It is called by the AsyncioEventLoop
-    _close method just before the loop is closed.
+    to check which functions to run. It is called just before the loop
+    that global_event_loop() created is closed, and it runs the handlers
+    that were registered for the running loop.
 
     If the loop is explicitly closed before exit, then that will cause
     run_coroutine_exitfuncs to run before run_exitfuncs. Otherwise, a
     run_exitfuncs hook will close it, causing run_coroutine_exitfuncs to be
     called via run_exitfuncs.
     """
-    from portage.util._eventloop.global_event_loop import global_event_loop
-
-    # The _thread_weakrefs_atexit function makes an adjustment to ensure
-    # that global_event_loop() returns the correct loop when it is closing,
-    # regardless of which thread the loop was initially associated with.
-    _coroutine_exithandlers = global_event_loop()._coroutine_exithandlers
+    exithandlers = _coroutine_exithandlers.get(asyncio.get_running_loop(), [])
     tasks = []
-    while _coroutine_exithandlers:
-        func, targs, kargs = _coroutine_exithandlers.pop()
-        tasks.append(_asyncio.ensure_future(func(*targs, **kargs)))
+    while exithandlers:
+        func, targs, kargs = exithandlers.pop()
+        tasks.append(asyncio.ensure_future(func(*targs, **kargs)))
     tracebacks = []
     exc_info = None
     for task in tasks:
@@ -480,7 +481,7 @@ class MultiprocessingProcess(AbstractProcess):
 
         loop = global_event_loop()
         if not self._exit_waiters:
-            _asyncio.ensure_future(self._proc_join()).add_done_callback(
+            asyncio.ensure_future(self._proc_join()).add_done_callback(
                 self._proc_join_done
             )
         waiter = loop.create_future()
@@ -530,13 +531,13 @@ class MultiprocessingProcess(AbstractProcess):
                     break
                 delay *= proc_join_interval_factor
                 delay = min(delay, proc_join_interval_max)
-                await _asyncio.sleep(delay)
+                await asyncio.sleep(delay)
 
         # We can only safely create a new thread to await the join if
         # we use 'forkserver' or 'spawn'.
         if multiprocessing.get_start_method() in ("forkserver", "spawn"):
             try:
-                await _asyncio.to_thread(proc.join)
+                await asyncio.to_thread(proc.join)
             except RuntimeError as exc:
                 # A RuntimeError may be thrown if this is invoked
                 # during shutdown, e.g., via run_coroutine_exitfuncs
@@ -653,7 +654,6 @@ def spawn(
     """
     from portage.util import writemsg_level
     from portage.util._eventloop.global_event_loop import global_event_loop
-    from portage.util.futures import asyncio
 
     if logfile and returnproc:
         raise ValueError(

@@ -193,10 +193,10 @@ class Socks5ServerTestCase(TestCase):
         path = "/index.html"
         proxy = None
         tempdir = tempfile.mkdtemp()
-        previous_exithandlers = loop._coroutine_exithandlers
+        exithandlers = portage.process._coroutine_exithandlers
+        previous_exithandlers = exithandlers.pop(loop, None)
 
         try:
-            loop._coroutine_exithandlers = []
             with AsyncHTTPServer(host, {path: content}, loop) as server:
                 settings = {
                     "PORTAGE_TMPDIR": tempdir,
@@ -219,11 +219,13 @@ class Socks5ServerTestCase(TestCase):
         finally:
             try:
                 # Also run_coroutine_exitfuncs to test atexit hook cleanup.
-                self.assertNotEqual(loop._coroutine_exithandlers, [])
+                self.assertTrue(exithandlers.get(loop))
                 await portage.process.run_coroutine_exitfuncs()
-                self.assertEqual(loop._coroutine_exithandlers, [])
+                self.assertEqual(exithandlers.get(loop), [])
             finally:
-                loop._coroutine_exithandlers = previous_exithandlers
+                exithandlers.pop(loop, None)
+                if previous_exithandlers is not None:
+                    exithandlers[loop] = previous_exithandlers
                 shutil.rmtree(tempdir)
 
 

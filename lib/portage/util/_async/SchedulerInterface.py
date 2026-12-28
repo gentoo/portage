@@ -32,9 +32,6 @@ class SchedulerInterface(SlotObject):
         "run_until_complete",
         "set_debug",
         "time",
-        # This attribute it used by _wrap_loop to detect if the
-        # loop already has a suitable wrapper.
-        "_asyncio_wrapper",
     )
 
     __slots__ = _event_loop_attrs + ("_event_loop", "_is_background")
@@ -55,7 +52,7 @@ class SchedulerInterface(SlotObject):
         """
         Returns the real underlying asyncio loop.
         """
-        return self._event_loop._loop
+        return self._event_loop
 
     @staticmethod
     def _return_false():

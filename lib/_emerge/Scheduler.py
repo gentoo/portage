@@ -1,6 +1,7 @@
 # Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import functools
 import gc
 import gzip
@@ -32,7 +33,6 @@ from portage.package.ebuild.prepare_build_dirs import prepare_build_dirs
 from portage.util import ensure_dirs, writemsg, writemsg_level, writemsg_stdout
 from portage.util._async.SchedulerInterface import SchedulerInterface
 from portage.util.cgroup import DEFAULT_CGROUP_ROOT, CgroupManager
-from portage.util.futures import asyncio
 from portage.util.futures.iter_completed import async_iter_completed
 from portage.util.human_readable import bytes_to_human
 from portage.util.path import first_existing
@@ -982,7 +982,7 @@ class Scheduler(PollScheduler):
         When more than one job is allowed, the phases run concurrently and
         their output is buffered, then replayed in mergelist order.
         """
-        loop = asyncio._wrap_loop(loop or self._sched_iface)
+        loop = loop or self._sched_iface
 
         pretend_pkgs = [x for x in self._mergelist if self._pkg_needs_pretend(x)]
         if not pretend_pkgs:
