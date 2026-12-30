@@ -1,3 +1,5 @@
-Quote port in FETCHCOMMAND_SSH and FETCHCOMMAND_SFTP.
+Validate host/port in FETCHCOMMAND_SSH and FETCHCOMMAND_SFTP and quote.
+
+This is a mitigation until a more thorough fix can be implemented.
 
 Thank you to Erich Seifert <eseifert@error-reports.org>.
