@@ -1,4 +1,4 @@
-# Copyright 2024 Gentoo Authors
+# Copyright 2024-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 import os
@@ -36,12 +36,9 @@ class BinpkgFetchtestCase(TestCase):
 
         playground = ResolverPlayground(ebuilds=ebuilds, debug=debug)
         settings = playground.settings
-        eprefix = settings["EPREFIX"]
         eroot = settings["EROOT"]
         trees = playground.trees
         bindb = trees[eroot]["bintree"].dbapi
-        var_cache_edb = os.path.join(eprefix, "var", "cache", "edb")
-        user_config_dir = os.path.join(eprefix, USER_CONFIG_PATH)
 
         portage_python = portage._python_interpreter
         emerge_cmd = (
@@ -97,6 +94,109 @@ class BinpkgFetchtestCase(TestCase):
                 )
             ),
         )
+
+        self._run_steps(playground, test_commands, tmppkgdir, tmppkgdir_suffix)
+
+    def testParallelFetchInject(self):
+        """
+        With parallel-fetch, every fetched package ends up in the index
+        (bug #685378).
+        """
+        self._test_fetch_inject(
+            "", (), {"FEATURES": "parallel-fetch -pkgdir-index-trusted"}
+        )
+
+    def testPkgPretendFetchInject(self):
+        """
+        Packages with pkg_pretend, which the Scheduler fetches before
+        pkg_pretend runs, all end up in the index (bug #685378).
+        """
+        pkg_pretend = textwrap.dedent("""
+        S="${WORKDIR}"
+
+        pkg_pretend() {
+            einfo "Hello world!"
+        }
+        """)
+        self._test_fetch_inject(pkg_pretend, ("--jobs=3",), {})
+
+    def _test_fetch_inject(self, misc_content, emerge_args, emerge_env):
+        """
+        Build three packages, then fetch them all from a binhost into an
+        empty PKGDIR and check that each one is in the index.
+        """
+        debug = False
+
+        ebuilds = {
+            f"dev-libs/{name}-1::local": {
+                "EAPI": "7",
+                "SLOT": "0",
+                "MISC_CONTENT": misc_content,
+            }
+            for name in ("A", "B", "C")
+        }
+
+        playground = ResolverPlayground(ebuilds=ebuilds, debug=debug)
+        settings = playground.settings
+        trees = playground.trees
+        bindb = trees[settings["EROOT"]]["bintree"].dbapi
+
+        emerge_cmd = (
+            portage._python_interpreter,
+            "-b",
+            "-Wd",
+            os.path.join(str(self.bindir), "emerge"),
+        )
+        atoms = ("dev-libs/A", "dev-libs/B", "dev-libs/C")
+
+        tmppkgdir = tempfile.TemporaryDirectory()
+        tmppkgdir_suffix = os.path.join(tmppkgdir.name, "binpkg")
+
+        def check_pkgdir(i):
+            pkgindex = bindb.bintree._load_pkgindex()
+            paths = sorted(d["PATH"] for d in pkgindex.packages)
+            expected = [f"dev-libs/{x}/{x}-1-1.gpkg.tar" for x in ("A", "B", "C")]
+            self.assertEqual(paths, expected, f"step {i}")
+            for path in expected:
+                self.assertTrue(
+                    os.path.exists(os.path.join(bindb.bintree.pkgdir, path)),
+                    f"step {i}",
+                )
+
+        test_commands = (
+            CommandStep(
+                returncode=os.EX_OK,
+                command=emerge_cmd + ("--oneshot", "--buildpkg") + atoms,
+            ),
+            FunctionStep(
+                function=lambda _: shutil.copytree(
+                    bindb.bintree.pkgdir, tmppkgdir_suffix
+                )
+                or True,
+            ),
+            FunctionStep(
+                function=lambda _: shutil.rmtree(bindb.bintree.pkgdir) or True,
+            ),
+            CommandStep(
+                returncode=os.EX_OK,
+                command=emerge_cmd
+                + ("--oneshot", "--getbinpkgonly")
+                + emerge_args
+                + atoms,
+                env=emerge_env,
+            ),
+            FunctionStep(function=check_pkgdir),
+        )
+
+        self._run_steps(playground, test_commands, tmppkgdir, tmppkgdir_suffix)
+
+    def _run_steps(self, playground, test_commands, tmppkgdir, tmppkgdir_suffix):
+        debug = playground.debug
+        settings = playground.settings
+        eprefix = settings["EPREFIX"]
+        var_cache_edb = os.path.join(eprefix, "var", "cache", "edb")
+        user_config_dir = os.path.join(eprefix, USER_CONFIG_PATH)
+        portage_python = portage._python_interpreter
 
         fake_bin = os.path.join(eprefix, "bin")
         portage_tmpdir = os.path.join(eprefix, "var", "tmp", "portage")
