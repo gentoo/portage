@@ -187,6 +187,9 @@ class JobStatusDisplay:
         object.__setattr__(self, name, value)
         if name in self._bound_properties:
             self._property_change(name, old_value, value)
+        elif name == "merge_wait":
+            # Do not display immediately, leave it to the next display() call.
+            self._changed = True
 
     def _property_change(self, name, old_value, new_value):
         self._changed = True

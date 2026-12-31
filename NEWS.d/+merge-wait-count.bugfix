@@ -1,0 +1,3 @@
+emerge: The job status line no longer shows an outdated number of packages in
+merge-wait. This was most noticeable where the output is not a terminal, e.g.
+in a log, as the line is not refreshed periodically there.
