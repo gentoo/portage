@@ -17,8 +17,8 @@ from portage.const import BINREPOS_CONF_FILE, PORTAGE_BASE_PATH
 from portage.output import bold, create_color_func, red
 from portage.sync.controller import SyncManager
 from portage.util._async.AsyncScheduler import AsyncScheduler
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.digraph import digraph
-from portage.util.futures import asyncio
 
 warn = create_color_func("WARN")
 
@@ -226,7 +226,7 @@ class SyncRepos:
             selected_repos=selected_repos,
             sync_manager=sync_manager,
             max_jobs=max_jobs,
-            event_loop=asyncio._safe_loop(),
+            event_loop=global_event_loop(),
         )
 
         sync_scheduler.start()

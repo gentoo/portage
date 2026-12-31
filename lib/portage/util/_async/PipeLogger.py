@@ -1,6 +1,7 @@
 # Copyright 2008-2021 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import errno
 import fcntl
 import gzip
@@ -9,9 +10,7 @@ import os
 from _emerge.AbstractPollTask import AbstractPollTask
 
 import portage
-from portage.util.futures import asyncio
-from portage.util.futures._asyncio.streams import _writer
-from portage.util.futures.unix_events import _set_nonblocking
+from portage.util.futures.streams import _writer
 
 
 class PipeLogger(AbstractPollTask):
@@ -35,7 +34,7 @@ class PipeLogger(AbstractPollTask):
         if hasattr(log_file_path, "write"):
             self._log_file_nb = True
             self._log_file = log_file_path
-            _set_nonblocking(self._log_file.fileno())
+            os.set_blocking(self._log_file.fileno(), False)
         elif log_file_path is not None:
             try:
                 self._log_file = open(

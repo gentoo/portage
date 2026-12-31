@@ -1,10 +1,8 @@
 py.install_sources(
     [
-        'extendedfutures.py',
-        'futures.py',
         'iter_completed.py',
         'retry.py',
-        'unix_events.py',
+        'streams.py',
         '_sync_decorator.py',
         '__init__.py',
     ],
@@ -13,4 +11,3 @@ py.install_sources(
 )
 
 subdir('executor')
-subdir('_asyncio')

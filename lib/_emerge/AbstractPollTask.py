@@ -1,10 +1,9 @@
 # Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import errno
 import os
-
-from portage.util.futures import asyncio
 
 from _emerge.AsynchronousTask import AsynchronousTask
 
@@ -58,13 +57,11 @@ class AbstractPollTask(AsynchronousTask):
         loop = self.scheduler
         tasks = [self.async_wait()]
         if timeout is not None:
-            tasks.append(
-                asyncio.ensure_future(asyncio.sleep(timeout, loop=loop), loop=loop)
-            )
+            tasks.append(asyncio.ensure_future(asyncio.sleep(timeout), loop=loop))
         try:
             loop.run_until_complete(
                 asyncio.ensure_future(
-                    asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED, loop=loop),
+                    asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED),
                     loop=loop,
                 )
             )

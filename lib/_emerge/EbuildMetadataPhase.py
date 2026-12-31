@@ -1,6 +1,7 @@
 # Copyright 1999-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import fcntl
 import os
 import shutil
@@ -9,7 +10,6 @@ import tempfile
 
 import portage
 from portage.cache.mappings import slot_dict_class
-from portage.util.futures import asyncio
 
 from _emerge.SubProcess import SubProcess
 

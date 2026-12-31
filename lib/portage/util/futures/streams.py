@@ -4,6 +4,8 @@
 import errno
 import os
 
+from portage.util._eventloop.global_event_loop import global_event_loop
+
 
 def _reader(input_file, loop=None):
     """
@@ -17,9 +19,7 @@ def _reader(input_file, loop=None):
     @return: bytes
     @rtype: asyncio.Future (or compatible)
     """
-    from portage.util.futures import asyncio
-
-    loop = asyncio._wrap_loop(loop)
+    loop = loop or global_event_loop()
     future = loop.create_future()
     _Reader(future, input_file, loop)
     return future
@@ -67,9 +67,7 @@ async def _writer(output_file, content, loop=DeprecationWarning):
     @type content: bytes
     @param loop: deprecated
     """
-    from portage.util.futures import asyncio
-
-    loop = asyncio.get_event_loop()
+    loop = global_event_loop()
     fd = output_file.fileno()
     while content:
         try:

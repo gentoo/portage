@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import portage
 from portage.tests import TestCase
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 from _emerge.EbuildMetadataPhase import EbuildMetadataPhase
 
 
@@ -27,7 +27,7 @@ class EbuildMetadataPhaseTestCase(TestCase):
             settings["PORTAGE_TMPDIR"] = tmpdir.name
             settings.backup_changes("PORTAGE_TMPDIR")
             ebuild_hash = SimpleNamespace(location=ebuild_file.name)
-            loop = asyncio._safe_loop()
+            loop = global_event_loop()
 
             created_sandbox_dir = None
             sandbox_dir_stat = None

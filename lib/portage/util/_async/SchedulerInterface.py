@@ -5,7 +5,7 @@ import errno
 import gzip
 
 from portage.util import writemsg_level
-from portage.util.futures._asyncio.streams import _writer
+from portage.util.futures.streams import _writer
 
 from ..SlotObject import SlotObject
 
@@ -21,6 +21,7 @@ class SchedulerInterface(SlotObject):
         "call_soon_threadsafe",
         "close",
         "create_future",
+        "create_task",
         "default_exception_handler",
         "get_debug",
         "is_closed",
@@ -31,16 +32,14 @@ class SchedulerInterface(SlotObject):
         "run_until_complete",
         "set_debug",
         "time",
-        "_asyncio_child_watcher",
-        # This attribute it used by _wrap_loop to detect if the
-        # loop already has a suitable wrapper.
-        "_asyncio_wrapper",
     )
 
     __slots__ = _event_loop_attrs + ("_event_loop", "_is_background")
 
     def __init__(self, event_loop, is_background=None, **kwargs):
         SlotObject.__init__(self, **kwargs)
+        if isinstance(event_loop, SchedulerInterface):
+            event_loop = event_loop._event_loop
         self._event_loop = event_loop
         if is_background is None:
             is_background = self._return_false
@@ -53,7 +52,7 @@ class SchedulerInterface(SlotObject):
         """
         Returns the real underlying asyncio loop.
         """
-        return self._event_loop._loop
+        return self._event_loop
 
     @staticmethod
     def _return_false():

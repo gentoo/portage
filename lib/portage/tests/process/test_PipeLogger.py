@@ -1,13 +1,13 @@
 # Copyright 2020-2021 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import os
 
 from portage.tests import TestCase
 from portage.util._async.PipeLogger import PipeLogger
-from portage.util.futures import asyncio
-from portage.util.futures._asyncio.streams import _reader, _writer
-from portage.util.futures.unix_events import _set_nonblocking
+from portage.util._eventloop.global_event_loop import global_event_loop
+from portage.util.futures.streams import _reader, _writer
 
 
 class PipeLoggerTestCase(TestCase):
@@ -20,7 +20,7 @@ class PipeLoggerTestCase(TestCase):
         """
 
         input_fd, writer_pipe = os.pipe()
-        _set_nonblocking(writer_pipe)
+        os.set_blocking(writer_pipe, False)
         writer_pipe = os.fdopen(writer_pipe, "wb", 0)
         writer = asyncio.ensure_future(
             _writer(writer_pipe, test_string.encode("ascii"))
@@ -51,7 +51,7 @@ class PipeLoggerTestCase(TestCase):
         return content.decode("ascii", "replace")
 
     def testPipeLogger(self):
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
 
         for x in (
             1,

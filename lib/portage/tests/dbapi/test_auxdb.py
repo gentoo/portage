@@ -8,7 +8,7 @@ import warnings
 
 from portage.tests import TestCase
 from portage.tests.resolver.ResolverPlayground import ResolverPlayground
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.futures.executor.fork import ForkExecutor
 
 
@@ -106,7 +106,7 @@ class AuxdbTestCase(TestCase):
                 ebuilds, eclass_defined_phases, eclass_depend, ebuild_inherited, results
             )
 
-            loop = asyncio._wrap_loop()
+            loop = global_event_loop()
             picklable_or_fork = picklable or multiprocessing.get_start_method == "fork"
             if picklable_or_fork:
                 results = loop.run_until_complete(
@@ -150,7 +150,7 @@ class AuxdbTestCase(TestCase):
 
     @staticmethod
     def _run_test_mod_async(ebuilds, metadata_keys, portdb):
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         return loop.run_until_complete(
             AuxdbTestCase._test_mod_async(
                 ebuilds,

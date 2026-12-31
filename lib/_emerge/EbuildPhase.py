@@ -1,6 +1,7 @@
 # Copyright 1999-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import functools
 import gzip
 import io
@@ -25,7 +26,6 @@ from portage.util._dyn_libs.soname_deps_qa import (
     _get_all_provides,
     _get_unresolved_soname_deps,
 )
-from portage.util.futures import asyncio
 from portage.util.futures.executor.fork import ForkExecutor
 
 try:
@@ -590,7 +590,6 @@ class EbuildPhase(CompositeTask):
 
     async def _elog(self, elog_funcname, lines, background=None):
         from portage.elog import messages as elog_messages
-        from portage.util.futures.unix_events import _set_nonblocking
 
         if background is None:
             background = self.background
@@ -624,7 +623,7 @@ class EbuildPhase(CompositeTask):
                         scheduler=self.scheduler,
                     )
                     build_logger.start()
-                    _set_nonblocking(build_logger.stdin.fileno())
+                    os.set_blocking(build_logger.stdin.fileno(), False)
                     log_file = build_logger.stdin
 
                 await self.scheduler.async_output(

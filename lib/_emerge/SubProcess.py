@@ -1,13 +1,13 @@
 # Copyright 1999-2024 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import errno
 import logging
 import os
 import signal
 
 from portage.util import writemsg_level
-from portage.util.futures import asyncio
 
 from _emerge.AbstractPollTask import AbstractPollTask
 
@@ -66,7 +66,9 @@ class SubProcess(AbstractPollTask):
         if self.returncode is not None:
             self._async_wait()
         elif self._waitpid_id is None:
-            self._waitpid_id = asyncio.ensure_future(self._proc.wait(), self.scheduler)
+            self._waitpid_id = asyncio.ensure_future(
+                self._proc.wait(), loop=self.scheduler
+            )
             self._waitpid_id.add_done_callback(self._async_waitpid_cb)
 
     def _async_waitpid_cb(self, future):

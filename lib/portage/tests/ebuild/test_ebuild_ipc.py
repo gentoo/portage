@@ -1,6 +1,7 @@
 # Copyright 2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import fcntl
 import os
 import shutil
@@ -15,7 +16,6 @@ from portage.package.ebuild._ipc.IpcCommand import IpcCommand
 from portage.tests import TestCase
 from portage.util import ensure_dirs
 from portage.util._eventloop.global_event_loop import global_event_loop
-from portage.util.futures import asyncio
 
 
 class _ReplyCommand(IpcCommand):

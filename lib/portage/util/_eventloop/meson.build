@@ -1,6 +1,5 @@
 py.install_sources(
     [
-        'asyncio_event_loop.py',
         'global_event_loop.py',
         '__init__.py',
     ],

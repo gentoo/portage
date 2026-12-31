@@ -1,6 +1,7 @@
 # Copyright 2018-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import contextlib
 import threading
 import time
@@ -8,9 +9,9 @@ import weakref
 from concurrent.futures import Future, ThreadPoolExecutor
 
 from portage.tests import TestCase
+from portage.util._async.SchedulerInterface import SchedulerInterface
 from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.backoff import RandomExponentialBackoff
-from portage.util.futures import asyncio
 from portage.util.futures.executor.fork import ForkExecutor
 from portage.util.futures.retry import retry
 
@@ -77,6 +78,18 @@ class RetryTestCase(TestCase):
             result = loop.run_until_complete(decorated_func())
             self.assertEqual(result, "success")
 
+    def testSchedulerInterface(self):
+        """
+        asyncio.ensure_future() refuses a Future together with a loop
+        that isn't its own, which a SchedulerInterface never is.
+        """
+        loop = global_event_loop()
+        with self._wrap_coroutine_func(SucceedLater(0)) as func_coroutine:
+            decorator = retry(try_max=1, delay_func=RandomExponentialBackoff())
+            decorated_func = decorator(func_coroutine, loop=SchedulerInterface(loop))
+            result = loop.run_until_complete(decorated_func())
+            self.assertEqual(result, "success")
+
     def testSucceedNever(self):
         loop = global_event_loop()
         with self._wrap_coroutine_func(SucceedNever()) as func_coroutine:
@@ -86,9 +99,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(
                 isinstance(done.pop().exception().__cause__, SucceedNeverException)
@@ -104,9 +115,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(isinstance(done.pop().exception(), SucceedNeverException))
 
@@ -119,9 +128,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(
                 isinstance(done.pop().exception().__cause__, asyncio.TimeoutError)
@@ -137,9 +144,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(isinstance(done.pop().exception(), asyncio.TimeoutError))
 
@@ -153,7 +158,7 @@ class RetryTestCase(TestCase):
             decorated_func = decorator(func_coroutine, loop=loop)
             future = decorated_func()
             loop.call_later(0.3, future.cancel)
-            done, pending = loop.run_until_complete(asyncio.wait([future], loop=loop))
+            done, pending = loop.run_until_complete(asyncio.wait([future]))
             self.assertEqual(len(done), 1)
             self.assertTrue(done.pop().cancelled())
 
@@ -166,9 +171,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             cause = done.pop().exception().__cause__
             self.assertTrue(
@@ -189,9 +192,7 @@ class RetryTestCase(TestCase):
                 delay_func=RandomExponentialBackoff(multiplier=0.1, base=2),
             )
             decorated_func = decorator(func_coroutine, loop=loop)
-            done, pending = loop.run_until_complete(
-                asyncio.wait([decorated_func()], loop=loop)
-            )
+            done, pending = loop.run_until_complete(asyncio.wait([decorated_func()]))
             self.assertEqual(len(done), 1)
             self.assertTrue(
                 isinstance(done.pop().exception().__cause__, asyncio.TimeoutError)

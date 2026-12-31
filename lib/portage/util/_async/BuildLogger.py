@@ -1,6 +1,7 @@
 # Copyright 2020-2024 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import functools
 import os
 import shlex
@@ -12,7 +13,6 @@ import portage
 from portage.proxy.objectproxy import ObjectProxy
 from portage.util._async.PipeLogger import PipeLogger
 from portage.util._async.PopenProcess import PopenProcess
-from portage.util.futures import asyncio
 
 
 class _file_close_wrapper(ObjectProxy):

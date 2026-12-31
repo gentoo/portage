@@ -14,7 +14,7 @@ from portage.package.ebuild.config import config
 from portage.package.ebuild.doebuild import doebuild_environment
 from portage.package.ebuild.prepare_build_dirs import prepare_build_dirs
 from portage.util._async.SchedulerInterface import SchedulerInterface
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 
 class SpawnNofetchWithoutBuilddir(CompositeTask):
@@ -119,7 +119,7 @@ def spawn_nofetch(portdb, ebuild_path, settings=None, fd_pipes=None):
         background=False,
         portdb=portdb,
         ebuild_path=ebuild_path,
-        scheduler=SchedulerInterface(asyncio._safe_loop()),
+        scheduler=SchedulerInterface(global_event_loop()),
         fd_pipes=fd_pipes,
         settings=settings,
     )

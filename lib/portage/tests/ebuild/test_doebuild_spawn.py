@@ -85,7 +85,7 @@ class DoebuildSpawnTestCase(TestCase):
             open(os.path.join(settings["T"], "environment"), "wb").close()
 
             scheduler = SchedulerInterface(global_event_loop())
-            self.assertTrue(scheduler._loop is global_event_loop()._loop)
+            self.assertTrue(scheduler._loop is global_event_loop())
             for phase in ("_internal_test",):
                 # Test EbuildSpawnProcess by calling doebuild.spawn() with
                 # returnpid=False. This case is no longer used by portage

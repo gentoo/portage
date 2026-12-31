@@ -35,7 +35,7 @@ import portage.exception
 from portage import os
 from portage.const import PORTAGE_RUN_PATH
 from portage.util import atomic_ofstream, ensure_dirs, writemsg_level
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.human_readable import bytes_to_human
 
 from _emerge.PackageMerge import PackageMerge as _PackageMerge
@@ -726,7 +726,7 @@ class ObservabilityMonitor:
                 pass
             _os.chmod(self._socket_path, mode)
             sock.listen()
-            self._loop = asyncio._safe_loop()
+            self._loop = global_event_loop()
             self._server = sock
             self._loop.add_reader(sock.fileno(), self._accept)
         except Exception as e:

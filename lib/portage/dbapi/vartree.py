@@ -4,6 +4,7 @@
 __all__ = ["vardbapi", "vartree", "dblink"] + ["write_contents", "tar_contents"]
 
 import argparse
+import asyncio
 import bz2
 import errno
 import filecmp
@@ -60,7 +61,7 @@ from portage.exception import (
     PermissionDenied,
     UnsupportedAPIException,
 )
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.futures.executor.fork import ForkExecutor
 from portage.util.movefile import _cmpxattr, movefile
 
@@ -1202,7 +1203,7 @@ class vardbapi(dbapi):
         @param dest_dir: destination directory
         @type dest_dir: str
         """
-        loop = asyncio._wrap_loop(loop)
+        loop = loop or global_event_loop()
         if not isinstance(pkg, portage.config):
             cpv = pkg
         else:
@@ -1248,7 +1249,7 @@ class vardbapi(dbapi):
         from portage.exception import PortageException
         from portage.util._async.SchedulerInterface import SchedulerInterface
 
-        loop = asyncio._wrap_loop(loop)
+        loop = loop or global_event_loop()
         if not isinstance(pkg, portage.config):
             settings = self.settings
             cpv = pkg
@@ -1281,7 +1282,9 @@ class vardbapi(dbapi):
         if binpkg_format == "xpak":
             tar_cmd = ("gtar", "-x", "--xattrs", "--xattrs-include=*", "-C", dest_dir)
             pr, pw = multiprocessing.Pipe(duplex=False)
-            proc = await asyncio.create_subprocess_exec(*tar_cmd, stdin=pr)
+            proc = await asyncio.create_subprocess_exec(
+                *tar_cmd, stdin=pr, close_fds=False
+            )
             pr.close()
             excluded_config_files = await loop.run_in_executor(
                 ForkExecutor(loop=loop),
@@ -2471,7 +2474,7 @@ class dblink:
         if self._scheduler is None:
             # We create a scheduler instance and use it to
             # log unmerge output separately from merge output.
-            self._scheduler = SchedulerInterface(asyncio._safe_loop())
+            self._scheduler = SchedulerInterface(global_event_loop())
         if self.settings.get("PORTAGE_BACKGROUND") == "subprocess":
             if self.settings.get("PORTAGE_BACKGROUND_UNMERGE") == "1":
                 self.settings["PORTAGE_BACKGROUND"] = "1"
@@ -6046,7 +6049,7 @@ class dblink:
             paths = tuple(paths)
 
             proc = SyncfsProcess(
-                paths=paths, scheduler=(self._scheduler or asyncio._safe_loop())
+                paths=paths, scheduler=(self._scheduler or global_event_loop())
             )
             proc.start()
             returncode = proc.wait()
@@ -6079,7 +6082,7 @@ class dblink:
             self.lockdb()
         self.vartree.dbapi._bump_mtime(self.mycpv)
         if self._scheduler is None:
-            self._scheduler = SchedulerInterface(asyncio._safe_loop())
+            self._scheduler = SchedulerInterface(global_event_loop())
         try:
             retval = self.treewalk(
                 mergeroot,
@@ -6403,7 +6406,7 @@ def merge(
         settings=settings,
         treetype=mytree,
         vartree=vartree,
-        scheduler=(scheduler or asyncio._safe_loop()),
+        scheduler=(scheduler or global_event_loop()),
         background=background,
         blockers=blockers,
         pkgloc=pkgloc,

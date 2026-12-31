@@ -1,9 +1,10 @@
 # Copyright 2018-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
+
 from portage.tests import TestCase
 from portage.util._eventloop.global_event_loop import global_event_loop
-from portage.util.futures import asyncio
 from portage.util.futures.iter_completed import (
     async_iter_completed,
     iter_completed,
@@ -66,7 +67,7 @@ class IterCompletedTestCase(TestCase):
         # the generator until it raised StopIteration.
         self.assertEqual(future_count, len(input_futures))
 
-        loop.run_until_complete(asyncio.wait(input_futures, loop=loop))
+        loop.run_until_complete(asyncio.wait(input_futures))
 
         # The futures may have results or they may have been cancelled
         # by TaskScheduler, and behavior varies depending on the python

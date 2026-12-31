@@ -1,6 +1,7 @@
 # Copyright 2019-2024 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import functools
 import io
 import multiprocessing
@@ -36,7 +37,6 @@ from portage.tests.util.test_socks5 import AsyncHTTPServer
 from portage.util._async.SchedulerInterface import SchedulerInterface
 from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.configparser import ConfigParserError
-from portage.util.futures import asyncio
 from portage.util.futures.executor.fork import ForkExecutor
 
 
@@ -661,9 +661,7 @@ class EbuildFetchTestCase(TestCase):
         emdisopts = types.SimpleNamespace(
             content_db=content_db, distfiles=settings["DISTDIR"]
         )
-        with EmirrordistConfig(
-            emdisopts, portdb, asyncio.get_event_loop()
-        ) as emdisconf:
+        with EmirrordistConfig(emdisopts, portdb, global_event_loop()) as emdisconf:
             # Copy revisions from bar to foo.
             for revision_key in emdisconf.content_db["filename:bar"]:
                 emdisconf.content_db.add(
@@ -706,9 +704,7 @@ class EbuildFetchTestCase(TestCase):
             ) as f:
                 self.assertEqual(f.read(), distfiles[k])
 
-        with EmirrordistConfig(
-            emdisopts, portdb, asyncio.get_event_loop()
-        ) as emdisconf:
+        with EmirrordistConfig(emdisopts, portdb, global_event_loop()) as emdisconf:
             self.assertEqual(content_db_state, dict(emdisconf.content_db.items()))
 
             # Verify that remove works as expected

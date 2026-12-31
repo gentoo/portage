@@ -73,8 +73,8 @@ from portage.util import (
     writemsg_level,
     writemsg_stdout,
 )
+from portage.util._eventloop.global_event_loop import global_event_loop
 from portage.util.digraph import digraph
-from portage.util.futures import asyncio
 from portage.util.portage_lru_cache import show_lru_cache_info
 from portage.versions import _pkg_str, catpkgsplit
 
@@ -886,7 +886,7 @@ class depgraph:
         self._select_atoms = self._select_atoms_highest_available
         self._select_package = self._select_pkg_highest_available
 
-        self._event_loop = asyncio._safe_loop()
+        self._event_loop = global_event_loop()
 
         self._select_atoms_parent = None
 

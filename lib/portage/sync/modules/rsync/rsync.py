@@ -1,6 +1,7 @@
 # Copyright 1999-2024 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import datetime
 import logging
 import os
@@ -22,7 +23,7 @@ from portage.process import has_ipv6
 from portage.sync.getaddrinfo_validate import getaddrinfo_validate
 from portage.sync.syncbase import NewBase
 from portage.util import writemsg, writemsg_level, writemsg_stdout
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 good = create_color_func("GOOD")
 bad = create_color_func("BAD")
@@ -708,7 +709,7 @@ class RsyncSync(NewBase):
         content = None
         proc = None
         proc_waiter = None
-        loop = asyncio.get_event_loop()
+        loop = global_event_loop()
         try:
             # Timeout here in case the server is unresponsive.  The
             # --timeout rsync option doesn't apply to the initial
@@ -717,7 +718,7 @@ class RsyncSync(NewBase):
                 proc = portage.process.spawn(
                     command, returnproc=True, **self.spawn_kwargs
                 )
-                proc_waiter = asyncio.ensure_future(proc.wait(), loop)
+                proc_waiter = asyncio.ensure_future(proc.wait(), loop=loop)
                 future = (
                     asyncio.wait_for(
                         asyncio.shield(proc_waiter), self.rsync_initial_timeout

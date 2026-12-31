@@ -9,9 +9,8 @@ import sys
 import portage
 from portage.tests import TestCase
 from portage.util._async.AsyncFunction import AsyncFunction
-from portage.util.futures import asyncio
-from portage.util.futures._asyncio.streams import _writer
-from portage.util.futures.unix_events import _set_nonblocking
+from portage.util._eventloop.global_event_loop import global_event_loop
+from portage.util.futures.streams import _writer
 
 
 class AsyncFunctionTestCase(TestCase):
@@ -48,7 +47,7 @@ class AsyncFunctionTestCase(TestCase):
             os.dup2(stdin_backup, portage._get_stdin().fileno())
             os.close(stdin_backup)
 
-        _set_nonblocking(pw.fileno())
+        os.set_blocking(pw.fileno(), False)
         with open(pw.fileno(), mode="wb", buffering=0, closefd=False) as pipe_write:
             await _writer(pipe_write, test_string.encode("utf_8"))
         pw.close()
@@ -56,7 +55,7 @@ class AsyncFunctionTestCase(TestCase):
         self.assertEqual(reader.result, test_string)
 
     def testAsyncFunctionStdin(self):
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         loop.run_until_complete(self._testAsyncFunctionStdin(loop=loop))
 
     def testAsyncFunctionStdinSpawn(self):
@@ -79,7 +78,7 @@ class AsyncFunctionTestCase(TestCase):
         """
         if preexec_fn is not None:
             preexec_fn()
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         proc = AsyncFunction(scheduler=loop, target=portage.getpid)
         proc.start()
         proc.wait()
@@ -92,7 +91,7 @@ class AsyncFunctionTestCase(TestCase):
         """
         Test portage.getpid() with multiprocessing spawn start method.
         """
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         proc = AsyncFunction(
             scheduler=loop,
             target=self._test_getpid_fork,
@@ -111,7 +110,7 @@ class AsyncFunctionTestCase(TestCase):
         Verify that portage.getpid() cache is updated correctly after
         two forks.
         """
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         proc = AsyncFunction(scheduler=loop, target=self._test_getpid_fork)
         proc.start()
         self.assertEqual(proc.wait(), 0)

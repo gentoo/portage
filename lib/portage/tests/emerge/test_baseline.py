@@ -24,6 +24,7 @@ The test also works with pytest-xdist, e.g.::
 
 """
 
+import asyncio
 import os
 import subprocess
 
@@ -37,7 +38,6 @@ from portage.const import (
 from portage.process import find_binary
 from portage.tests import cnf_etc_path
 from portage.util import ensure_dirs
-from portage.util.futures import asyncio
 
 _METADATA_XML_FILES = (
     (

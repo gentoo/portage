@@ -2,8 +2,10 @@
 # Distributed under the terms of the GNU General Public License v2
 
 import functools
+import inspect
 
 from portage.proxy.objectproxy import ObjectProxy
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 
 def _sync_decorator(func, loop=None):
@@ -15,11 +17,7 @@ def _sync_decorator(func, loop=None):
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
-        from portage.util.futures import asyncio
-
-        return (loop or asyncio.get_event_loop()).run_until_complete(
-            func(*args, **kwargs)
-        )
+        return (loop or global_event_loop()).run_until_complete(func(*args, **kwargs))
 
     return wrapper
 
@@ -33,14 +31,12 @@ def _sync_methods(obj, loop=None):
     code, eliminating clutter that might otherwise discourage the
     proliferation of coroutine usage for I/O bound tasks.
     """
-    from portage.util.futures import asyncio
-
-    loop = asyncio._wrap_loop(loop)
+    loop = loop or global_event_loop()
     return _ObjectAttrWrapper(
         obj,
         lambda attr: (
             _sync_decorator(attr, loop=loop)
-            if asyncio.iscoroutinefunction(attr)
+            if inspect.iscoroutinefunction(attr)
             else attr
         ),
     )

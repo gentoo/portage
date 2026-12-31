@@ -1,6 +1,7 @@
 # Copyright 2018-2025 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import errno
 import os
 import pty
@@ -9,10 +10,7 @@ import socket
 import tempfile
 
 from portage.tests import TestCase
-from portage.util.futures import asyncio
-from portage.util.futures.unix_events import (
-    _set_nonblocking,
-)
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 
 class _PipeClosedTestCase:
@@ -51,7 +49,7 @@ class ReaderPipeClosedTestCase(_PipeClosedTestCase, TestCase):
     """
 
     def _do_test(self, read_end, write_end):
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         read_end = os.fdopen(read_end, "rb", 0)
         write_end = os.fdopen(write_end, "wb", 0)
         try:
@@ -65,7 +63,7 @@ class ReaderPipeClosedTestCase(_PipeClosedTestCase, TestCase):
 
             # Allow the loop to check for IO events, and assert
             # that our future is still not done.
-            loop.run_until_complete(asyncio.sleep(0, loop=loop))
+            loop.run_until_complete(asyncio.sleep(0))
             self.assertFalse(reader_callback.called.done())
 
             # Demonstrate that the callback is called after the
@@ -85,7 +83,7 @@ class WriterPipeClosedTestCase(_PipeClosedTestCase, TestCase):
     """
 
     def _do_test(self, read_end, write_end):
-        loop = asyncio._wrap_loop()
+        loop = global_event_loop()
         read_end = os.fdopen(read_end, "rb", 0)
         write_end = os.fdopen(write_end, "wb", 0)
         try:
@@ -95,7 +93,7 @@ class WriterPipeClosedTestCase(_PipeClosedTestCase, TestCase):
                     writer_callback.called.set_result(None)
 
             writer_callback.called = loop.create_future()
-            _set_nonblocking(write_end.fileno())
+            os.set_blocking(write_end.fileno(), False)
             loop.add_writer(write_end.fileno(), writer_callback)
 
             # With pypy we've seen intermittent spurious writer callbacks
@@ -116,7 +114,7 @@ class WriterPipeClosedTestCase(_PipeClosedTestCase, TestCase):
 
                 # Allow the loop to check for IO events, and assert
                 # that our future is still not done.
-                loop.run_until_complete(asyncio.sleep(0, loop=loop))
+                loop.run_until_complete(asyncio.sleep(0))
                 if writer_callback.called.done():
                     writer_callback.called = loop.create_future()
                 else:

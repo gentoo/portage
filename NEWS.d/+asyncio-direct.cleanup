@@ -1,0 +1,3 @@
+Use the standard library's asyncio module directly. portage.util.futures.asyncio, which wrapped it, is now a deprecated alias. Its private _safe_loop() and _wrap_loop() helpers are gone; use portage.util._eventloop.global_event_loop.global_event_loop() instead.
+
+Remove portage.util.futures.futures, portage.util.futures.extendedfutures, portage.util.futures.unix_events and the event loop policy functions of portage.util.futures.asyncio, which nothing in portage uses.

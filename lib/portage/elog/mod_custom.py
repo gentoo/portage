@@ -2,19 +2,20 @@
 # Copyright 2006-2024 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+import asyncio
 import types
 
 import portage
 import portage.elog.mod_save
 import portage.exception
 import portage.process
-from portage.util.futures import asyncio
+from portage.util._eventloop.global_event_loop import global_event_loop
 
 # Since elog_process is typically called while the event loop is
 # running, hold references to spawned processes and wait for them
 # asynchronously, ultimately waiting for them if necessary when
-# the AsyncioEventLoop _close_main method calls _async_finalize
-# via portage.process.run_coroutine_exitfuncs().
+# the event loop is closed and calls _async_finalize via
+# portage.process.run_coroutine_exitfuncs().
 _proc_refs = None
 
 
@@ -41,7 +42,7 @@ def process(mysettings, key, logentries, fulltext):
         mylogcmd = mysettings["PORTAGE_ELOG_COMMAND"]
         mylogcmd = mylogcmd.replace("${LOGFILE}", elogfilename)
         mylogcmd = mylogcmd.replace("${PACKAGE}", key)
-        loop = asyncio.get_event_loop()
+        loop = global_event_loop()
         proc = portage.process.spawn_bash(mylogcmd, returnproc=True)
         procs = _get_procs()
         procs.append((proc, asyncio.ensure_future(proc.wait(), loop=loop)))
@@ -72,8 +73,8 @@ def finalize():
     """
     NOTE: This raises PortageException if there are any processes
     still running, so it's better to use _async_finalize instead
-    (invoked via portage.process.run_coroutine_exitfuncs() in
-    the AsyncioEventLoop _close_main method).
+    (invoked via portage.process.run_coroutine_exitfuncs() when the
+    event loop is closed).
     """
     procs = _get_procs()
     while procs:
