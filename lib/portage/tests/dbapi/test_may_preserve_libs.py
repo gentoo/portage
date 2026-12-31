@@ -3,8 +3,8 @@
 
 import os
 
-from portage import config
 from portage.dbapi.vartree import dblink
+from portage.package.ebuild.config import config
 from portage.tests import TestCase
 from portage.tests.resolver.ResolverPlayground import ResolverPlayground
 

@@ -39,9 +39,9 @@ import shutil
 import tempfile
 
 import portage
-from portage import normalize_path
 from portage.binpkg import get_binpkg_format
 from portage.exception import InvalidBinaryPackageFormat
+from portage.util import normalize_path
 from portage.util.file_copy import copyfile
 
 

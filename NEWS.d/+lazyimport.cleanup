@@ -1,0 +1,1 @@
+Deprecate portage.proxy.lazyimport. Portage doesn't use it anymore, and it now just imports the names right away and emits a DeprecationWarning.

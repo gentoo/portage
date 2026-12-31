@@ -4,7 +4,6 @@
 import os
 import stat
 
-from portage import best
 from portage.const import WORLD_FILE
 from portage.data import secpass
 from portage.exception import DirectoryNotFound, PermissionDenied
@@ -16,6 +15,7 @@ from portage.update import (
     update_dbentry,
 )
 from portage.util import grabfile, write_atomic, writemsg, writemsg_stdout
+from portage.versions import best
 
 
 def _global_updates(root, trees, prev_mtimes, quiet=False, if_mtime_changed=True):

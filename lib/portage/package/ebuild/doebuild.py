@@ -39,9 +39,7 @@ from portage import (
     bsd_chflags,
     eapi_is_supported,
     installation,
-    merge,
     selinux,
-    unmerge,
 )
 from portage.const import (
     EBUILD_SH_BINARY,
@@ -1150,6 +1148,8 @@ def doebuild(
                     % ("returnpid is not supported for phase '%s'\n" % mydo),
                     noiselevel=-1,
                 )
+            from portage.dbapi.vartree import unmerge
+
             return unmerge(
                 mysettings["CATEGORY"],
                 mysettings["PF"],
@@ -1561,6 +1561,8 @@ def doebuild(
                 mysettings.features.add("noclean")
             _handle_self_update(mysettings, vartree.dbapi)
             # qmerge is specifically not supposed to do a runtime dep check
+            from portage.dbapi.vartree import merge
+
             retval = merge(
                 mysettings["CATEGORY"],
                 mysettings["PF"],
@@ -1593,6 +1595,8 @@ def doebuild(
                 elog_process(mysettings.mycpv, mysettings)
             if retval == os.EX_OK:
                 _handle_self_update(mysettings, vartree.dbapi)
+                from portage.dbapi.vartree import merge
+
                 retval = merge(
                     mysettings["CATEGORY"],
                     mysettings["PF"],

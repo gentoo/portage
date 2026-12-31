@@ -79,7 +79,7 @@ try:
     from portage.util._async.TaskScheduler import TaskScheduler
     from portage.util._eventloop.global_event_loop import global_event_loop
     from portage.util.changelog import ChangeLogTypeSort
-    from portage import cpv_getkey
+    from portage.versions import cpv_getkey
     from portage.dep import Atom, isjustname
     from portage.versions import vercmp
     from _emerge.MetadataRegen import metadata_regen_retry

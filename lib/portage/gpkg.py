@@ -20,7 +20,7 @@ from copy import copy
 from datetime import datetime
 
 import portage
-from portage import checksum, normalize_path
+from portage import checksum
 from portage.binpkg import get_binpkg_format
 from portage.const import HASHING_BLOCKSIZE, MANIFEST2_HASH_DEFAULTS
 from portage.exception import (
@@ -38,7 +38,7 @@ from portage.exception import (
 )
 from portage.output import EOutput, colorize
 from portage.process import find_binary
-from portage.util import varexpand, writemsg
+from portage.util import normalize_path, varexpand, writemsg
 from portage.util._urlopen import urlopen
 from portage.util.compression_probe import _compressors
 from portage.util.cpuinfo import makeopts_to_job_count
