@@ -1,2 +1,0 @@
-env_update: Keep empty components in INFOPATH and MANPATH, where they
-are valid and denote a default search path.

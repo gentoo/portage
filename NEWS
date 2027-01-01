@@ -19,6 +19,80 @@ collected into this file with towncrier when releasing. See NEWS.d/README.
 Releases
 --------
 
+portage-3.0.85 (2027-01-01)
+--------------
+
+Security:
+
+* Validate host/port in FETCHCOMMAND_SSH and FETCHCOMMAND_SFTP and quote
+  (bug #989640).
+
+  This is a mitigation until a more thorough fix can be implemented.
+
+  Thank you to Erich Seifert <eseifert@error-reports.org>.
+
+Features:
+
+* FEATURES=masked-use enables MASKED_USE in any EAPI, so that it can be
+  tested with existing ebuilds (bug #790422).
+
+* Support IUSE_RUNTIME (GLEP 62) in the experimental EAPI 10-pre, and in
+  any EAPI with FEATURES=iuse-runtime. A binary package built with
+  different values of these flags can still be used (bug #453618).
+
+Bug fixes:
+
+* emaint: Report and remove invalid atoms in the world file.
+
+* emerge: --cycle-break=y no longer builds the temporary instance of a package
+  with a USE flag it has to drop when the calling environment sets that flag,
+  e.g. USE=verify-sig (bug #988146).
+
+* emerge: Unmerging in parallel with --jobs no longer deadlocks when an ebuild
+  phase runs env-update, e.g. through binutils-config or gcc-config
+  (bug #989207).
+
+* env_update: Keep empty components in INFOPATH and MANPATH, where they
+  are valid and denote a default search path (bug #989273).
+
+* isolated-functions.sh: Restore the __repo_attr() function, the removal of
+  which by portage-3.0.84 broke the app-portage/emerge-delta-webrsync package
+  (bug #988239).
+
+* phase-helpers.sh: The insopts(), diropts(), exeopts() and libopts() functions
+  now uniformly reject both -s and --strip. They also die if an option lacks its
+  required argument.
+
+  Previously, diropts() rejected neither, whereas the other three rejected only
+  -s, and did so even where it was the argument of another option.
+
+* phase-helpers.sh: The use_with() and use_enable() functions now die if given a
+  negated USE flag without an option name, as PMS forbids this usage.
+
+* phase-helpers.sh: The usev() and usex() functions now correctly print values
+  that resemble options of the echo builtin, such as -n.
+
+* phase-helpers.sh: Where a custom root is in effect, the insopts(), diropts(),
+  exeopts() and libopts() functions now resolve user and group names against the
+  passwd and group files of that root, just as fowners does. Previously, the
+  names were resolved against the host's user and group databases (bug #971120).
+
+  If either file is absent from the custom root, "insopts -o root -g root" will
+  fail. To specify UID and GID 0, use "insopts -o 0 -g 0".
+
+* test_copyfile.py: The testCopyFileSparse() test no longer fails where the copy
+  consumes fewer blocks than its source, as can happen on an XFS filesystem with
+  reflink support (bug #988131).
+
+* vartree: Merging packages in parallel no longer loses track of config file
+  updates that were already merged, which caused them to be offered again.
+
+Cleanups:
+
+* Remove the iteritems(), iterkeys() and itervalues() methods of the mapping classes in portage.cache, portage.dep.ExtendedAtomDict and portage.config. Use items(), keys() and values().
+
+  portage.localization._() is deprecated. It is a stub that returns its argument unchanged, and Portage has no message catalogs.
+
 portage-3.0.84 (2026-12-08)
 --------------
 
