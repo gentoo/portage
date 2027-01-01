@@ -87,7 +87,7 @@ class slot_conflict_handler:
 
         # List of tuples, where each tuple represents a slot conflict.
         self.all_conflicts = []
-        for conflict in depgraph._dynamic_config._package_tracker.slot_conflicts():
+        for conflict in depgraph.get_applicable_slot_conflicts():
             self.all_conflicts.append((conflict.root, conflict.atom, conflict.pkgs))
 
         # A dict mapping packages to pairs of parent package

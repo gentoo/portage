@@ -1,0 +1,2 @@
+emerge: Stop needlessly extracting binary packages and then leaving the
+temporary data behind when combining --usepkg with --buildpkgonly.

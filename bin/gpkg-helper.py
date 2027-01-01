@@ -46,7 +46,10 @@ def command_compose(args):
         return 1
 
     try:
-        gpkg_file = portage.gpkg.gpkg(portage.settings, basename, binpkg_path)
+        settings = portage.config(
+            config_root=os.environ.get("PORTAGE_CONFIGROOT"),
+        )
+        gpkg_file = portage.gpkg.gpkg(settings, basename, binpkg_path)
         metadata = gpkg_file._generate_metadata_from_dir(metadata_dir)
         gpkg_file.compress(image_dir, metadata)
     except portage.exception.CompressorOperationFailed:
@@ -56,6 +59,8 @@ def command_compose(args):
 
 
 def main(argv):
+    portage._disable_legacy_globals()
+
     if argv and isinstance(argv[0], bytes):
         for i, x in enumerate(argv):
             argv[i] = x.decode("utf-8", "strict")

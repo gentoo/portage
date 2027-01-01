@@ -105,7 +105,6 @@ class Scheduler(PollScheduler):
         __slots__ = (
             "buildpkg",
             "buildpkg_exclude",
-            "buildpkgonly",
             "fetch_all_uri",
             "fetchonly",
             "pretend",
@@ -243,6 +242,8 @@ class Scheduler(PollScheduler):
         # minimizes the possibility that a build will fail due to the system
         # being in a fragile state. For example, see bug #259954.
         self._unsatisfied_system_deps = set()
+
+        self._buildpkgonly_bdeps = None
 
         self._status_display = JobStatusDisplay(
             xterm_titles=("notitles" not in settings.features)
@@ -382,7 +383,7 @@ class Scheduler(PollScheduler):
         if installation.TYPE != installation.TYPES.SYSTEM:
             return os.EX_OK
 
-        if self._opts_no_self_update.intersection(self.myopts):
+        if any(self.myopts.get(opt) is True for opt in self._opts_no_self_update):
             return os.EX_OK
 
         for x in self._mergelist:
@@ -482,7 +483,9 @@ class Scheduler(PollScheduler):
             else:
                 fake_vartree = graph_config.trees[root]["vartree"]
 
-            if not self._opts_ignore_blockers.intersection(self.myopts):
+            if not any(
+                self.myopts.get(opt) is True for opt in self._opts_ignore_blockers
+            ):
                 # findInstalledBlockers() runs from inside the event loop,
                 # where the lazy apply cannot run (bug 982753). When blockers
                 # are ignored, the only BlockerDB caller left is
@@ -596,12 +599,14 @@ class Scheduler(PollScheduler):
             self._world_atoms = None
             self._deep_system_deps.clear()
             self._cyclic_nodes.clear()
+            self._buildpkgonly_bdeps = None
             return
 
         self._graph_config = graph_config
         self._pkg_cache = graph_config.pkg_cache
         self._digraph = graph_config.graph
         self._mergelist = graph_config.mergelist
+        self._buildpkgonly_bdeps = graph_config.buildpkgonly_bdeps
 
         # Generate world atoms while the event loop is not running,
         # since otherwise portdbapi match calls in the create_world_atom
@@ -806,7 +811,7 @@ class Scheduler(PollScheduler):
         return get_blockers
 
     def _find_blockers_impl(self, new_pkg):
-        if self._opts_ignore_blockers.intersection(self.myopts):
+        if any(self.myopts.get(opt) is True for opt in self._opts_ignore_blockers):
             return None
 
         blocker_db = self._blocker_db[new_pkg.root]
@@ -978,6 +983,7 @@ class Scheduler(PollScheduler):
             and pkg.operation != "uninstall"
             and pkg.eapi not in ("0", "1", "2", "3")
             and "pretend" in pkg.defined_phases
+            and not self._will_buildpkgonly(pkg)
         )
 
     async def _run_pkg_pretend(self, loop=None):
@@ -1306,7 +1312,7 @@ class Scheduler(PollScheduler):
                 if ebuild_path is None:
                     raise AssertionError(f"ebuild not found for '{x.cpv}'")
                 settings.configdict["pkg"]["EMERGE_FROM"] = "ebuild"
-                if self._build_opts.buildpkgonly:
+                if self._will_buildpkgonly(x):
                     settings.configdict["pkg"]["MERGE_TYPE"] = "buildonly"
                 else:
                     settings.configdict["pkg"]["MERGE_TYPE"] = "source"
@@ -1902,7 +1908,7 @@ class Scheduler(PollScheduler):
             # By default, merge-wait only allows merge when no builds are executing.
             # As a special exception, dependencies on system packages are frequently
             # unspecified and will therefore force merge-wait.
-            if not build.build_opts.buildpkgonly and (
+            if not build.buildpkgonly and (
                 "merge-wait" in build.settings.features or merge.is_system_pkg
             ):
                 self._merge_wait_queue.append(merge)
@@ -1945,7 +1951,7 @@ class Scheduler(PollScheduler):
         if (
             pkg.operation == "merge"
             and not pkg.installed
-            and not self._build_opts.buildpkgonly
+            and not self._will_buildpkgonly(pkg)
         ):
             if pkg.cycle_use_changes:
                 self._pending_rebuilds[(pkg.root, pkg.slot_atom)] = pkg
@@ -2674,6 +2680,7 @@ class Scheduler(PollScheduler):
                     operation="uninstall",
                 )
 
+        buildpkgonly = self._will_buildpkgonly(pkg)
         prefetcher = self._get_prefetcher(pkg)
 
         task = MergeListItem(
@@ -2681,6 +2688,7 @@ class Scheduler(PollScheduler):
             background=self._background,
             binpkg_opts=self._binpkg_opts,
             build_opts=self._build_opts,
+            buildpkgonly=buildpkgonly,
             config_pool=self._ConfigPool(
                 pkg.root, self._allocate_config, self._deallocate_config
             ),
@@ -2898,14 +2906,17 @@ class Scheduler(PollScheduler):
         it's supposed to be added or removed. Otherwise, do nothing.
         """
 
-        if {
-            "--buildpkgonly",
-            "--fetchonly",
-            "--fetch-all-uri",
-            "--oneshot",
-            "--onlydeps",
-            "--pretend",
-        }.intersection(self.myopts):
+        if any(
+            self.myopts.get(opt) is True
+            for opt in {
+                "--buildpkgonly",
+                "--fetchonly",
+                "--fetch-all-uri",
+                "--oneshot",
+                "--onlydeps",
+                "--pretend",
+            }
+        ):
             return
 
         if pkg.root != self.target_root:
@@ -3001,3 +3012,10 @@ class Scheduler(PollScheduler):
         )
         self._pkg_cache[pkg] = pkg
         return pkg
+
+    def _will_buildpkgonly(self, pkg: Package):
+        if isinstance(pkg, Package) and pkg.operation == "merge":
+            deps = self._buildpkgonly_bdeps
+            return deps is not None and pkg not in deps
+        else:
+            return False

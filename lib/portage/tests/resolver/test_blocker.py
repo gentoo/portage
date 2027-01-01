@@ -1,4 +1,4 @@
-# Copyright 2014-2019 Gentoo Authors
+# Copyright 2014-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 from portage.tests import TestCase
@@ -73,37 +73,37 @@ class SlotConflictWithBlockerTestCase(TestCase):
                 ["dev-libs/A"],
                 success=False,
                 options={"--buildpkgonly": True},
-                mergelist=["dev-libs/A-1", "!!dev-libs/X"],
+                mergelist=["dev-libs/A-1{buildpkgonly}", "!!dev-libs/X"],
             ),
             ResolverPlaygroundTestCase(
                 ["dev-libs/B"],
                 success=False,
                 options={"--buildpkgonly": True},
-                mergelist=["dev-libs/B-1", "!!dev-libs/X"],
+                mergelist=["dev-libs/B-1{buildpkgonly}", "!!dev-libs/X"],
             ),
             ResolverPlaygroundTestCase(
                 ["dev-libs/C"],
                 success=True,
                 options={"--buildpkgonly": True},
-                mergelist=["dev-libs/C-1"],
+                mergelist=["dev-libs/C-1{buildpkgonly}"],
             ),
             ResolverPlaygroundTestCase(
                 ["dev-libs/D"],
                 success=True,
                 options={"--buildpkgonly": True},
-                mergelist=["dev-libs/D-1"],
+                mergelist=["dev-libs/D-1{buildpkgonly}"],
             ),
             ResolverPlaygroundTestCase(
                 ["dev-libs/E"],
                 success=True,
                 options={"--buildpkgonly": True},
-                mergelist=["dev-libs/E-1"],
+                mergelist=["dev-libs/E-1{buildpkgonly}"],
             ),
             ResolverPlaygroundTestCase(
                 ["dev-libs/F"],
                 success=True,
                 options={"--buildpkgonly": True},
-                mergelist=["dev-libs/F-1"],
+                mergelist=["dev-libs/F-1{buildpkgonly}"],
             ),
         )
 

@@ -1,0 +1,3 @@
+emerge: Do not list or otherwise process packages packages that won't be
+installed and don't need to be built or fetched because a suitable binpkg is
+already locally available unless --fetchonly is given.
