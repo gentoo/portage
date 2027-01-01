@@ -40,6 +40,8 @@ Features:
   any EAPI with FEATURES=iuse-runtime. A binary package built with
   different values of these flags can still be used (bug #453618).
 
+* Implement `eindent`, `eoutdent` indent commands for EAPI 10 (bug #956051).
+
 Bug fixes:
 
 * emaint: Report and remove invalid atoms in the world file.
